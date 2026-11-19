@@ -6,16 +6,17 @@ A from-scratch implementation of C++26 [`std::linalg`](https://eel.is/c++draft/l
 linear algebra on `std::mdspan`. Header-only, C++23.
 
 ```cpp
-#include <linalg/linalg.hpp>
+#include <stdlinalg.hpp>
 
 std::vector<double> xs{1, 2, 3}, ys{4, 5, 6};
 std::mdspan x(xs.data(), 3), y(ys.data(), 3);
 
-double d = linalg::dot(x, y);                 // 32
-linalg::add(linalg::scaled(2.0, x), y, y);    // y = 2x + y   (axpy)
+double d = stdlinalg::dot(x, y);                    // 32
+stdlinalg::add(stdlinalg::scaled(2.0, x), y, y);    // y = 2x + y   (axpy)
 ```
 
-`linalg::` mirrors `std::linalg::` name for name.
+`stdlinalg::` mirrors `std::linalg::` name for name. When your standard library ships `<linalg>`,
+`stdlinalg::` switches to it automatically (opt out with `-DSTDLINALG_FORCE_BUNDLED=ON`).
 
 ## Status
 

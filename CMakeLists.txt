@@ -9,6 +9,8 @@ project(
 option(STDLINALG_BUILD_TESTS "Build the stdlinalg test suite" ${PROJECT_IS_TOP_LEVEL})
 option(STDLINALG_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(STDLINALG_SANITIZE "Build tests with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(STDLINALG_FORCE_BUNDLED "Use this implementation even if the standard library has <linalg>" OFF)
+option(STDLINALG_TEST_STD "Run the tests against the standard library's <linalg> instead" OFF)
 
 if(PROJECT_IS_TOP_LEVEL)
   set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -26,6 +28,9 @@ target_include_directories(
   stdlinalg INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
                       $<INSTALL_INTERFACE:include>)
 target_compile_features(stdlinalg INTERFACE cxx_std_23)
+if(STDLINALG_FORCE_BUNDLED)
+  target_compile_definitions(stdlinalg INTERFACE STDLINALG_FORCE_BUNDLED)
+endif()
 
 if(STDLINALG_BUILD_TESTS)
   enable_testing()

@@ -1,4 +1,4 @@
-#include <linalg/linalg.hpp>
+#include <stdlinalg.hpp>
 
 #include <array>
 #include <mdspan>

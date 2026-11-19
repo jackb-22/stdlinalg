@@ -42,19 +42,20 @@ Every issue names its files. Most PRs touch only those files, so merge conflicts
 
 | What | Where |
 | --- | --- |
-| Public headers, one per spec section | `include/linalg/{,blas1/,blas2/,blas3/}*.hpp` |
-| Exposition-only concepts and helpers | `include/linalg/detail/` (`namespace linalg::detail`) |
-| Umbrella header (already includes everything) | `include/linalg/linalg.hpp` |
+| Implementation, one header per spec section | `include/stdlinalg/{,blas1/,blas2/,blas3/}*.hpp` |
+| Exposition-only concepts and helpers | `include/stdlinalg/detail/` (`namespace stdlinalg::detail`) |
+| The only public header (switches to `std::linalg` when available) | `include/stdlinalg.hpp` |
 | Tests, mirroring the header layout | `tests/<area>/test_<name>.cpp` (picked up automatically) |
 | Shared test helpers | `tests/support/` |
 
 ## Conventions
 
 - **Follow the spec.** Names, template parameters and overload sets match the working draft
-  exactly. Exposition-only names become `snake_case` in `linalg::detail` (`in-vector` →
-  `detail::in_vector`).
+  exactly, in `namespace stdlinalg`. Add nothing public that the standard lacks, or user code
+  breaks when `stdlinalg::` switches to `std::linalg`. Exposition-only names become `snake_case`
+  in `stdlinalg::detail` (`in-vector` → `detail::in_vector`).
 - **Enforce the spec's clauses.** *Constraints* are `requires` clauses. *Mandates* are
-  `static_assert`s. *Preconditions* are `LINALG_PRECONDITION(...)` checks.
+  `static_assert`s. *Preconditions* are `STDLINALG_PRECONDITION(...)` checks.
 - **Test thoroughly.** Use `float`, `double` and `std::complex<double>`, static and dynamic extents,
   `layout_left`/`layout_right`/`layout_stride`, and empty inputs. Compare against a plain loop.
 - **Format with `pre-commit`.** It runs a pinned clang-format, so CI and every laptop agree.
