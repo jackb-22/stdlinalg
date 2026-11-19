@@ -53,8 +53,6 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
-  # macOS and Windows minutes are billed at 10x and 2x on private repos, so these
-  # run only after merge (and on demand), not on every PR push.
   portability:
     name: ${{ matrix.name }}
     if: github.event_name != 'pull_request'

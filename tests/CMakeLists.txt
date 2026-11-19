@@ -10,10 +10,6 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-# ---------------------------------------------------------------------------
-# Unit tests: every tests/**/test_*.cpp becomes its own executable, so adding a
-# test never requires touching this file (and never causes a merge conflict).
-# ---------------------------------------------------------------------------
 file(GLOB_RECURSE STDLINALG_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.cpp")
 
 foreach(source IN LISTS STDLINALG_TEST_SOURCES)
@@ -24,9 +20,6 @@ foreach(source IN LISTS STDLINALG_TEST_SOURCES)
   gtest_discover_tests(${name} DISCOVERY_MODE PRE_TEST)
 endforeach()
 
-# ---------------------------------------------------------------------------
-# Header self-containment: every public header must compile on its own.
-# ---------------------------------------------------------------------------
 file(GLOB_RECURSE STDLINALG_HEADERS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/linalg/*.hpp")
 
 set(header_check_sources "")

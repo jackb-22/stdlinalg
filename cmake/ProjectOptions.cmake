@@ -1,5 +1,3 @@
-# Shared build settings for everything we compile ourselves (tests, header checks).
-# Link `stdlinalg::options` PRIVATE-ly; it never leaks to library consumers.
 add_library(stdlinalg_options INTERFACE)
 add_library(stdlinalg::options ALIAS stdlinalg_options)
 

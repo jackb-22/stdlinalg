@@ -1,10 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// stdlinalg: an implementation of C++26 <linalg> ([linalg]) on top of std::mdspan.
-//
-// Everything lives in namespace `linalg` and mirrors `std::linalg` name-for-name, so
-// `linalg::dot(x, y)` here is `std::linalg::dot(x, y)` in the standard.
-
 #pragma once
 
 // Tags, layouts and in-place transformations

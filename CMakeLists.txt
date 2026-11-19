@@ -19,9 +19,6 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(CheckMdspan)
 include(ProjectOptions)
 
-# ---------------------------------------------------------------------------
-# The library (header-only)
-# ---------------------------------------------------------------------------
 add_library(stdlinalg INTERFACE)
 add_library(stdlinalg::stdlinalg ALIAS stdlinalg)
 
@@ -30,9 +27,6 @@ target_include_directories(
                       $<INSTALL_INTERFACE:include>)
 target_compile_features(stdlinalg INTERFACE cxx_std_23)
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
 if(STDLINALG_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
