@@ -1,0 +1,25 @@
+name: Bug report
+description: Something compiles when it shouldn't, doesn't compile when it should, or computes the wrong answer
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the expected result and, if relevant, the spec section it violates.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproducer
+      render: cpp
+    validations:
+      required: true
+  - type: input
+    id: toolchain
+    attributes:
+      label: Compiler and OS
+      placeholder: "GCC 15.2, Ubuntu 26.04"
+    validations:
+      required: true

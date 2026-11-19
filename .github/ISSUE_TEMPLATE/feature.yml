@@ -1,0 +1,40 @@
+name: Spec feature
+description: Implement part of the std::linalg specification
+labels: []
+body:
+  - type: input
+    id: spec
+    attributes:
+      label: Spec section
+      description: Stable name of the section in the working draft.
+      placeholder: "[linalg.algs.blas1.dot]"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is being implemented, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: synopsis
+    attributes:
+      label: Synopsis
+      description: Paste the declarations from the spec.
+      render: cpp
+  - type: input
+    id: files
+    attributes:
+      label: Files
+      placeholder: "include/linalg/blas1/dot.hpp, tests/blas1/test_dot.cpp"
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] All non-`ExecutionPolicy` overloads implemented in `namespace linalg`
+        - [ ] *Constraints*/*Mandates* enforced at compile time; *Preconditions* checked with `LINALG_PRECONDITION`
+        - [ ] Tests: real + complex, static + dynamic extents, ≥ 2 layouts, empty input
+    validations:
+      required: true

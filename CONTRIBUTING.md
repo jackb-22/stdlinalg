@@ -1,0 +1,67 @@
+# Contributing
+
+## One-time setup
+
+```sh
+git clone https://github.com/jackb-22/stdlinalg && cd stdlinalg
+pipx install pre-commit && pre-commit install   # formats your code on every commit
+cmake --workflow --preset dev                    # should build and pass
+```
+
+Point your editor's clangd at `build/dev/compile_commands.json`, or symlink it to the repo root
+(the symlink is git-ignored).
+
+## Workflow
+
+1. **Pick an issue.** Start with [Foundation](https://github.com/jackb-22/stdlinalg/milestone/1).
+   Issues labelled `blocking` come first. Assign yourself, so two people never work on the same issue.
+2. **Branch** from an up-to-date `main`: `git switch -c <type>/<issue>-<short-name>`, for example
+   `feat/13-dot`.
+3. **Commit** as often as you like. Your branch's history is squashed on merge.
+4. **Open a draft PR early** with `Closes #13` in the body. Mark it *Ready for review* when it
+   is done.
+5. **Review.** One approval is required. A new push dismisses earlier approvals. All threads must be
+   resolved, and CI must pass on a branch that is up to date with `main`.
+6. **Squash-merge.** The PR title becomes the commit on `main`, so it must be a
+   [Conventional Commit](https://www.conventionalcommits.org) (CI checks this):
+
+   ```
+   feat(blas1): implement dot and dotc
+   fix(views): unwrap nested conjugated_accessor
+   test(blas2): cover layout_stride in gemv tests
+   ```
+
+   Types: `feat` `fix` `test` `docs` `refactor` `perf` `build` `ci` `chore`.
+   Scopes: `core` `views` `blas1` `blas2` `blas3` `tests` `build` `ci` `docs`.
+
+Nobody pushes to `main` directly. The branch ruleset enforces this.
+
+## Where code goes
+
+Every issue names its files. Most PRs touch only those files, so merge conflicts stay rare.
+
+| What | Where |
+| --- | --- |
+| Public headers, one per spec section | `include/linalg/{,blas1/,blas2/,blas3/}*.hpp` |
+| Exposition-only concepts and helpers | `include/linalg/detail/` (`namespace linalg::detail`) |
+| Umbrella header (already includes everything) | `include/linalg/linalg.hpp` |
+| Tests, mirroring the header layout | `tests/<area>/test_<name>.cpp` (picked up automatically) |
+| Shared test helpers | `tests/support/` |
+
+## Conventions
+
+- **Follow the spec.** Names, template parameters and overload sets match the working draft
+  exactly. Exposition-only names become `snake_case` in `linalg::detail` (`in-vector` →
+  `detail::in_vector`).
+- **Enforce the spec's clauses.** *Constraints* are `requires` clauses. *Mandates* are
+  `static_assert`s. *Preconditions* are `LINALG_PRECONDITION(...)` checks.
+- **Test thoroughly.** Use `float`, `double` and `std::complex<double>`, static and dynamic extents,
+  `layout_left`/`layout_right`/`layout_stride`, and empty inputs. Compare against a plain loop.
+- **Format with `pre-commit`.** It runs a pinned clang-format, so CI and every laptop agree.
+  Run `pre-commit run --all-files` before pushing.
+
+## Reviewing
+
+Review within a day of being asked. Check the code against the spec section, not just the tests.
+Mark nits with `nit:` so the author knows they're optional. Approve once you'd be happy
+to defend the code in the final presentation.

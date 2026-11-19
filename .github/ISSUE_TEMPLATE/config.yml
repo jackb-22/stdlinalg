@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: C++ working draft — [linalg]
+    url: https://eel.is/c++draft/linalg
+    about: The specification we implement. Link the relevant section in every issue.
+  - name: cppreference — std::linalg
+    url: https://en.cppreference.com/w/cpp/numeric/linalg
+    about: Friendlier overview of the library.

@@ -1,0 +1,8 @@
+# Reviewers are requested automatically for changes to these paths.
+# Algorithm code is intentionally unowned: any teammate can review it.
+# Add teammates' handles here as ownership areas form.
+
+/.github/        @jackb-22
+/cmake/          @jackb-22
+CMakeLists.txt   @jackb-22
+CMakePresets.json @jackb-22
