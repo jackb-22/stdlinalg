@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(
+  stdlinalg
+  VERSION 0.1.0
+  DESCRIPTION "An implementation of C++26 std::linalg on top of std::mdspan"
+  LANGUAGES CXX)
+
+option(STDLINALG_BUILD_TESTS "Build the stdlinalg test suite" ${PROJECT_IS_TOP_LEVEL})
+option(STDLINALG_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(STDLINALG_SANITIZE "Build tests with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+
+if(PROJECT_IS_TOP_LEVEL)
+  set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+  set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
+
+list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
+include(CheckMdspan)
+include(ProjectOptions)
+
+# ---------------------------------------------------------------------------
+# The library (header-only)
+# ---------------------------------------------------------------------------
+add_library(stdlinalg INTERFACE)
+add_library(stdlinalg::stdlinalg ALIAS stdlinalg)
+
+target_include_directories(
+  stdlinalg INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+                      $<INSTALL_INTERFACE:include>)
+target_compile_features(stdlinalg INTERFACE cxx_std_23)
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+if(STDLINALG_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
