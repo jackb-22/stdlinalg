@@ -18,7 +18,7 @@ jobs:
     name: Format
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Run pre-commit hooks
         run: pipx run pre-commit run --all-files --show-diff-on-failure --color=always
 
@@ -50,7 +50,7 @@ jobs:
             cxx: cl
             preset: ci
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Set up MSVC developer environment
         if: runner.os == 'Windows'
