@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: Format
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run pre-commit hooks
+        run: pipx run pre-commit run --all-files --show-diff-on-failure --color=always
+
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: GCC 15 · Debug · ASan/UBSan
+            os: ubuntu-26.04
+            cxx: g++-15
+            preset: ci-sanitize
+          - name: Clang 22 · Debug · ASan/UBSan
+            os: ubuntu-26.04
+            cxx: clang++-22
+            preset: ci-sanitize
+          - name: GCC 15 · Release
+            os: ubuntu-26.04
+            cxx: g++-15
+            preset: ci-release
+          - name: Apple Clang · Debug
+            os: macos-26
+            cxx: clang++
+            preset: ci
+          - name: MSVC · Debug
+            os: windows-2025
+            cxx: cl
+            preset: ci
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Ninja
+        if: runner.os == 'macOS'
+        run: brew install ninja
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}

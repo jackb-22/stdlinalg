@@ -1,0 +1,45 @@
+name: PR title
+
+# PRs are squash-merged and the PR title becomes the commit message on main,
+# so the title must follow Conventional Commits: https://www.conventionalcommits.org
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  conventional-commit:
+    name: Conventional commit title
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            test
+            docs
+            refactor
+            perf
+            build
+            ci
+            chore
+          scopes: |
+            core
+            views
+            blas1
+            blas2
+            blas3
+            tests
+            build
+            ci
+            docs
+          requireScope: false
+          subjectPattern: ^[a-z].+[^.]$
+          subjectPatternError: |
+            The subject "{subject}" should start lowercase and not end with a period,
+            e.g. "feat(blas1): implement dot and dotc".
