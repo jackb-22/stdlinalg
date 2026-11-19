@@ -1,0 +1,15 @@
+# Build output
+/build/
+/out/
+/cmake-build-*/
+
+# Tooling
+compile_commands.json
+.cache/
+CMakeUserPresets.json
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
