@@ -1,4 +1,3 @@
-# Fail early, with a readable message, if the toolchain has no std::mdspan.
 include(CheckCXXSourceCompiles)
 
 block()

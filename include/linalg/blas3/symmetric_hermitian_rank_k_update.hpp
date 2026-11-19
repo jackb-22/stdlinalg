@@ -1,9 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// [linalg.algs.blas3.rankk]  https://eel.is/c++draft/linalg.algs.blas3.rankk
-//
-// Issue: https://github.com/jackb-22/stdlinalg/issues/31
-
 #pragma once
 
 namespace linalg {

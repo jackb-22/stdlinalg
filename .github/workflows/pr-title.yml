@@ -1,7 +1,5 @@
 name: PR title
 
-# PRs are squash-merged and the PR title becomes the commit message on main,
-# so the title must follow Conventional Commits: https://www.conventionalcommits.org
 on:
   pull_request_target:
     types: [opened, edited, reopened, synchronize]

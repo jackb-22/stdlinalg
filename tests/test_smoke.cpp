@@ -1,8 +1,3 @@
-// SPDX-License-Identifier: MIT
-//
-// Smoke test: the umbrella header compiles and std::mdspan is usable.
-// Real tests live next to the feature they cover, e.g. tests/blas1/test_dot.cpp.
-
 #include <linalg/linalg.hpp>
 
 #include <array>
