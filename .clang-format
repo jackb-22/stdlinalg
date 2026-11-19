@@ -16,7 +16,7 @@ BreakBeforeConceptDeclarations: Always
 RequiresClausePosition: OwnLine
 IncludeBlocks: Regroup
 IncludeCategories:
-  - Regex: '^<linalg/'
+  - Regex: '^<stdlinalg'
     Priority: 1
   - Regex: '^<gtest/|^<gmock/'
     Priority: 3

@@ -27,14 +27,14 @@ body:
     id: files
     attributes:
       label: Files
-      placeholder: "include/linalg/blas1/dot.hpp, tests/blas1/test_dot.cpp"
+      placeholder: "include/stdlinalg/blas1/dot.hpp, tests/blas1/test_dot.cpp"
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
       value: |
-        - [ ] All non-`ExecutionPolicy` overloads implemented in `namespace linalg`
-        - [ ] *Constraints*/*Mandates* enforced at compile time; *Preconditions* checked with `LINALG_PRECONDITION`
+        - [ ] All non-`ExecutionPolicy` overloads implemented in `namespace stdlinalg`
+        - [ ] *Constraints*/*Mandates* enforced at compile time; *Preconditions* checked with `STDLINALG_PRECONDITION`
         - [ ] Tests: real + complex, static + dynamic extents, ≥ 2 layouts, empty input
     validations:
       required: true
