@@ -39,7 +39,7 @@ jobs:
             ci
             docs
           requireScope: false
-          subjectPattern: ^[a-z].+[^.]$
+          subjectPattern: ^.+[^.]$
           subjectPatternError: |
-            The subject "{subject}" should start lowercase and not end with a period,
+            The subject "{subject}" should not end with a period,
             e.g. "feat(blas1): implement dot and dotc".

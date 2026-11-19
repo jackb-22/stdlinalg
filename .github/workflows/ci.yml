@@ -18,7 +18,7 @@ jobs:
     name: Format
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Run pre-commit hooks
         run: pipx run pre-commit run --all-files --show-diff-on-failure --color=always
 
@@ -41,16 +41,36 @@ jobs:
             os: ubuntu-26.04
             cxx: g++-15
             preset: ci-release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  # macOS and Windows minutes are billed at 10x and 2x on private repos, so these
+  # run only after merge (and on demand), not on every PR push.
+  portability:
+    name: ${{ matrix.name }}
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - name: Apple Clang · Debug
             os: macos-26
             cxx: clang++
-            preset: ci
           - name: MSVC · Debug
             os: windows-2025
             cxx: cl
-            preset: ci
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Set up MSVC developer environment
         if: runner.os == 'Windows'
@@ -61,10 +81,10 @@ jobs:
         run: brew install ninja
 
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+        run: cmake --preset ci -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
 
       - name: Build
-        run: cmake --build --preset ${{ matrix.preset }}
+        run: cmake --build --preset ci
 
       - name: Test
-        run: ctest --preset ${{ matrix.preset }}
+        run: ctest --preset ci
