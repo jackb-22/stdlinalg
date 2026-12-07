@@ -6,6 +6,7 @@
 #include <mdspan>
 #include <memory>
 #include <type_traits>
+#include <version>
 
 #include <gtest/gtest.h>
 
@@ -37,7 +38,9 @@ static_assert(d::inout_object<V> && !d::inout_object<CV>);
 
 static_assert(d::scalar<double> && d::scalar<complex<float>> && d::scalar<int>);
 static_assert(!d::scalar<V> && !d::scalar<std::unique_ptr<double>>);
+#ifdef __cpp_lib_execution
 static_assert(!d::scalar<std::execution::sequenced_policy>);
+#endif
 
 static_assert(d::compatible_static_extents<V, S3>(0, 0) &&
               !d::compatible_static_extents<S3, S4>(0, 0));
