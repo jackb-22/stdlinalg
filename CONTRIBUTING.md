@@ -50,10 +50,19 @@ Every issue names its files. Most PRs touch only those files, so merge conflicts
 
 ## Conventions
 
-- **Follow the spec.** Names, template parameters and overload sets match the working draft
-  exactly, in `namespace stdlinalg`. Add nothing public that the standard lacks, or user code
-  breaks when `stdlinalg::` switches to `std::linalg`. Exposition-only names become `snake_case`
-  in `stdlinalg::detail` (`in-vector` → `detail::in_vector`).
+- **Follow the spec.** Names, template parameters and overload sets match the spec exactly, in
+  `namespace stdlinalg`. Add nothing public that the standard lacks, or user code breaks when
+  `stdlinalg::` switches to `std::linalg`. Exposition-only names become `snake_case` in
+  `stdlinalg::detail` (`in-vector` → `detail::in_vector`).
+- **The spec is working draft N5054.** That is the `[linalg]` clause in
+  [`source/numerics.tex` at tag `n5054`](https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex#L10737-L16293)
+  of the C++ draft sources. Every issue links its sections there. [eel.is](https://eel.is/c++draft/linalg)
+  is easier to read but tracks the latest draft, so where the two differ, N5054 wins. Moving to a
+  newer draft is a PR that changes this paragraph and lists what changed in `[linalg]`.
+- **Known typos in N5054.** Later drafts fix these. None changes what we implement:
+  a missing `)` in the example in `[linalg.conj.conjugated]`, a missing `)` in the definition of
+  `T` in `[linalg.algs.blas1.matonenorm]` and `[linalg.algs.blas1.matinfnorm]`, and the
+  indentation of `setup_givens_rotation_result` in `[linalg.syn]`.
 - **Enforce the spec's clauses.** *Constraints* are `requires` clauses. *Mandates* are
   `static_assert`s. *Preconditions* are `STDLINALG_PRECONDITION(...)` checks.
 - **Test thoroughly.** Use `float`, `double` and `std::complex<double>`, static and dynamic extents,

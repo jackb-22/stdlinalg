@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
-  - name: C++ working draft — [linalg]
-    url: https://eel.is/c++draft/linalg
+  - name: C++ working draft N5054 — [linalg]
+    url: https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex#L10737-L16293
     about: The specification we implement. Link the relevant section in every issue.
   - name: cppreference — std::linalg
     url: https://en.cppreference.com/w/cpp/numeric/linalg
