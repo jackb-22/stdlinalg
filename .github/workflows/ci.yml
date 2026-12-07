@@ -25,27 +25,40 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    # An empty value runs the job directly on the runner.
+    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
+        # <mdspan> needs libstdc++ 16 or libc++ 18. The ubuntu-26.04 image only has GCC up to 15,
+        # so the GCC jobs run in the official gcc:16 container and the Clang job uses libc++.
         include:
-          - name: GCC 15 · Debug · ASan/UBSan
+          - name: GCC 16 · Debug · ASan/UBSan
             os: ubuntu-26.04
-            cxx: g++-15
+            container: gcc:16
+            setup: apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+            cxx: g++
             preset: ci-sanitize
           - name: Clang 22 · Debug · ASan/UBSan
             os: ubuntu-26.04
+            setup: sudo apt-get update && sudo apt-get install -y --no-install-recommends libc++-22-dev libc++abi-22-dev
             cxx: clang++-22
+            cmake-args: -DCMAKE_CXX_FLAGS=-stdlib=libc++
             preset: ci-sanitize
-          - name: GCC 15 · Release
+          - name: GCC 16 · Release
             os: ubuntu-26.04
-            cxx: g++-15
+            container: gcc:16
+            setup: apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+            cxx: g++
             preset: ci-release
     steps:
       - uses: actions/checkout@v7
 
+      - name: Install toolchain
+        run: ${{ matrix.setup }}
+
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.cmake-args }}
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
