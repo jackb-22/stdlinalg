@@ -6,7 +6,7 @@ body:
     id: spec
     attributes:
       label: Spec section
-      description: Stable name of the section in the working draft.
+      description: Stable name of the section in working draft N5054.
       placeholder: "[linalg.algs.blas1.dot]"
     validations:
       required: true

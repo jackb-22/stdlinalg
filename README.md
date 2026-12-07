@@ -2,8 +2,9 @@
 
 [![CI](https://github.com/jackb-22/stdlinalg/actions/workflows/ci.yml/badge.svg)](https://github.com/jackb-22/stdlinalg/actions/workflows/ci.yml)
 
-A from-scratch implementation of C++26 [`std::linalg`](https://eel.is/c++draft/linalg): BLAS-style
-linear algebra on `std::mdspan`. Header-only, C++23.
+A from-scratch implementation of C++26
+[`std::linalg`](https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex#L10737-L16293),
+as specified in working draft N5054: BLAS-style linear algebra on `std::mdspan`. Header-only, C++23.
 
 ```cpp
 #include <stdlinalg.hpp>
