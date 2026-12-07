@@ -4,6 +4,7 @@
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
+#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -11,7 +12,8 @@ namespace stdlinalg {
 
 namespace detail {
 
-// z = y + A x, or z = A x without y; walks rows so that z may alias x
+// z = y + A x, or z = A x without y. Lower runs bottom-up and upper top-down, so z may
+// alias x; column-major A is walked by columns to keep reads contiguous.
 template <class InMat, class Triangle, class DiagonalStorage, class InVec, class OutVec, class... Y>
 void trmv(InMat A, Triangle, DiagonalStorage, InVec x, OutVec z, Y... y) {
   static_assert(packed_triangle_is<typename InMat::layout_type, Triangle>);
@@ -26,18 +28,26 @@ void trmv(InMat A, Triangle, DiagonalStorage, InVec x, OutVec z, Y... y) {
 
   using I = typename InMat::index_type;
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
+  constexpr bool by_column = std::is_same_v<typename InMat::layout_type, std::layout_left>;
   I n = A.extent(0);
   for (I k = 0; k < n; k++) {
     I i = lower ? n - 1 - k : k;
+    typename InVec::value_type xi = x[i];
     typename OutVec::value_type s{};
     ((s = y[i]), ...);
     if constexpr (std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>) {
-      s += x[i];
+      s += xi;
     } else {
-      s += A[i, i] * x[i];
+      s += A[i, i] * xi;
     }
-    for (I j = lower ? 0 : i + 1; j < (lower ? i : n); j++) {
-      s += A[i, j] * x[j];
+    if constexpr (by_column) {
+      for (I j = lower ? i + 1 : 0; j < (lower ? n : i); j++) {
+        z[j] += A[j, i] * xi;
+      }
+    } else {
+      for (I j = lower ? 0 : i + 1; j < (lower ? i : n); j++) {
+        s += A[i, j] * x[j];
+      }
     }
     z[i] = s;
   }
