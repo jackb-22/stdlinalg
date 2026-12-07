@@ -31,7 +31,8 @@ stdlinalg::add(stdlinalg::scaled(2.0, x), y, y);    // y = 2x + y   (axpy)
 ## Build and test
 
 Requires CMake ≥ 3.25, Ninja, and a compiler whose standard library has `<mdspan>`:
-GCC 15+, Clang 18+, MSVC 19.39+ (VS 2022 17.9), or Apple Clang 17+ (Xcode 26).
+GCC 16+, Clang 18+ (with libc++ 18+ or libstdc++ 16+), MSVC 19.39+ (VS 2022 17.9), or Apple
+Clang 17+ (Xcode 26).
 
 ```sh
 cmake --workflow --preset dev      # configure + build + test (Debug, ASan/UBSan)
