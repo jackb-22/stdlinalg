@@ -39,7 +39,8 @@ void trsv(InMat A, Triangle, DiagonalStorage, B b, X x, BinaryDivideOp divide) {
 }
 
 template <class InMat, class Triangle, class InVec, class OutVec>
-void check_trsv(const InMat& A, const InVec& b, const OutVec& x) {
+void check_trsv([[maybe_unused]] const InMat& A, [[maybe_unused]] const InVec& b,
+                [[maybe_unused]] const OutVec& x) {
   static_assert(packed_triangle_is<typename InMat::layout_type, Triangle>);
   static_assert(compatible_static_extents<InMat, InMat>(0, 1));
   static_assert(compatible_static_extents<InMat, InVec>(0, 0));
