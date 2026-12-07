@@ -7,6 +7,7 @@ project(
   LANGUAGES CXX)
 
 option(STDLINALG_BUILD_TESTS "Build the stdlinalg test suite" ${PROJECT_IS_TOP_LEVEL})
+option(STDLINALG_BUILD_BENCHMARKS "Build the stdlinalg benchmarks" OFF)
 option(STDLINALG_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(STDLINALG_SANITIZE "Build tests with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(STDLINALG_FORCE_BUNDLED "Use this implementation even if the standard library has <linalg>" OFF)
@@ -35,4 +36,8 @@ endif()
 if(STDLINALG_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+if(STDLINALG_BUILD_BENCHMARKS)
+  add_subdirectory(bench)
 endif()
