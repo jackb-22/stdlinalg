@@ -1,7 +1,91 @@
 #pragma once
 
+#include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/triangular.hpp>
+
+#include <functional>
+#include <type_traits>
+
 namespace stdlinalg {
 
-// TODO(#24): triangular_matrix_vector_solve
+namespace detail {
+
+// Solves A x = b by substitution, reading b(i) and writing x(i); x may alias b.
+// Right solves pass transposed views and keep the x * A product order.
+template <bool Right = false, class InMat, class Triangle, class DiagonalStorage, class B, class X,
+          class BinaryDivideOp>
+void trsv(InMat A, Triangle, DiagonalStorage, B b, X x, BinaryDivideOp divide) {
+  using I = typename InMat::index_type;
+  using T = std::remove_cvref_t<decltype(x(I{}))>;
+  constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
+  I n = A.extent(0);
+  for (I k = 0; k < n; k++) {
+    I i = lower ? k : n - 1 - k;
+    T s = b(i);
+    for (I j = lower ? 0 : i + 1; j < (lower ? i : n); j++) {
+      if constexpr (Right) {
+        s -= x(j) * A[i, j];
+      } else {
+        s -= A[i, j] * x(j);
+      }
+    }
+    if constexpr (std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>) {
+      x(i) = s;
+    } else {
+      x(i) = divide(s, A[i, i]);
+    }
+  }
+}
+
+template <class InMat, class Triangle, class InVec, class OutVec>
+void check_trsv(const InMat& A, const InVec& b, const OutVec& x) {
+  static_assert(packed_triangle_is<typename InMat::layout_type, Triangle>);
+  static_assert(compatible_static_extents<InMat, InMat>(0, 1));
+  static_assert(compatible_static_extents<InMat, InVec>(0, 0));
+  static_assert(compatible_static_extents<InMat, OutVec>(0, 0));
+  STDLINALG_PRECONDITION(std::cmp_equal(A.extent(0), A.extent(1)) &&
+                         std::cmp_equal(A.extent(0), b.extent(0)) &&
+                         std::cmp_equal(A.extent(0), x.extent(0)));
+}
+
+}  // namespace detail
+
+// [linalg.algs.blas2.trsv]
+template <detail::in_matrix InMat, detail::triangle Triangle,
+          detail::diagonal_storage DiagonalStorage, detail::in_vector InVec,
+          detail::out_vector OutVec, class BinaryDivideOp>
+void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InVec b, OutVec x,
+                                    BinaryDivideOp divide) {
+  detail::check_trsv<InMat, Triangle>(A, b, x);
+  using I = typename InMat::index_type;
+  detail::trsv(
+      A, t, d, [&](I i) { return b[i]; }, [&](I i) -> decltype(auto) { return x[i]; }, divide);
+}
+
+template <detail::in_matrix InMat, detail::triangle Triangle,
+          detail::diagonal_storage DiagonalStorage, detail::in_vector InVec,
+          detail::out_vector OutVec>
+void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InVec b, OutVec x) {
+  triangular_matrix_vector_solve(A, t, d, b, x, std::divides<void>{});
+}
+
+template <detail::in_matrix InMat, detail::triangle Triangle,
+          detail::diagonal_storage DiagonalStorage, detail::inout_vector InOutVec,
+          class BinaryDivideOp>
+  requires(!detail::is_mdspan<BinaryDivideOp>)
+void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InOutVec b,
+                                    BinaryDivideOp divide) {
+  detail::check_trsv<InMat, Triangle>(A, b, b);
+  using I = typename InMat::index_type;
+  detail::trsv(
+      A, t, d, [&](I i) { return b[i]; }, [&](I i) -> decltype(auto) { return b[i]; }, divide);
+}
+
+template <detail::in_matrix InMat, detail::triangle Triangle,
+          detail::diagonal_storage DiagonalStorage, detail::inout_vector InOutVec>
+void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InOutVec b) {
+  triangular_matrix_vector_solve(A, t, d, b, std::divides<void>{});
+}
 
 }  // namespace stdlinalg
