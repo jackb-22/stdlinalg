@@ -20,6 +20,6 @@ body:
     id: toolchain
     attributes:
       label: Compiler and OS
-      placeholder: "GCC 15.2, Ubuntu 26.04"
+      placeholder: "GCC 16.2, Ubuntu 26.04"
     validations:
       required: true

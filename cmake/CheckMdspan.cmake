@@ -19,5 +19,5 @@ if(NOT STDLINALG_HAS_STD_MDSPAN)
   message(
     FATAL_ERROR
       "stdlinalg needs a C++23 standard library that provides <mdspan>.\n"
-      "Supported: GCC 15+, Clang 18+ (with libc++ 18+ or libstdc++ 15+), MSVC 19.39+ (VS 2022 17.9).")
+      "Supported: GCC 16+, Clang 18+ (with libc++ 18+ or libstdc++ 16+), MSVC 19.39+ (VS 2022 17.9).")
 endif()
