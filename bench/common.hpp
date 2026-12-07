@@ -1,11 +1,10 @@
 #pragma once
 
+#include <benchmark/benchmark.h>
 #include <cstddef>
 #include <mdspan>
 #include <random>
 #include <vector>
-
-#include <benchmark/benchmark.h>
 
 #ifdef STDLINALG_BENCH_CBLAS
 #include <cblas.h>
@@ -35,5 +34,6 @@ auto triangular(std::vector<double>& a, std::size_t n) {
 }
 
 inline void flops(benchmark::State& s, double per_iteration) {
-  s.counters["FLOP/s"] = benchmark::Counter(per_iteration, benchmark::Counter::kIsIterationInvariantRate);
+  s.counters["FLOP/s"] =
+      benchmark::Counter(per_iteration, benchmark::Counter::kIsIterationInvariantRate);
 }
