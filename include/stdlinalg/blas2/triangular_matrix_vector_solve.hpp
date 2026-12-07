@@ -5,6 +5,7 @@
 #include <stdlinalg/detail/triangular.hpp>
 
 #include <functional>
+#include <mdspan>
 #include <type_traits>
 
 namespace stdlinalg {
@@ -13,27 +14,47 @@ namespace detail {
 
 // Solves A x = b by substitution, reading b(i) and writing x(i); x may alias b.
 // Right solves pass transposed views and keep the x * A product order.
+// Column-major A is walked by columns to keep reads contiguous.
 template <bool Right = false, class InMat, class Triangle, class DiagonalStorage, class B, class X,
           class BinaryDivideOp>
 void trsv(InMat A, Triangle, DiagonalStorage, B b, X x, BinaryDivideOp divide) {
   using I = typename InMat::index_type;
   using T = std::remove_cvref_t<decltype(x(I{}))>;
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
+  constexpr bool unit = std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>;
+  auto term = [&](I i, I j) {
+    if constexpr (Right) {
+      return x(j) * A[i, j];
+    } else {
+      return A[i, j] * x(j);
+    }
+  };
   I n = A.extent(0);
-  for (I k = 0; k < n; k++) {
-    I i = lower ? k : n - 1 - k;
-    T s = b(i);
-    for (I j = lower ? 0 : i + 1; j < (lower ? i : n); j++) {
-      if constexpr (Right) {
-        s -= x(j) * A[i, j];
-      } else {
-        s -= A[i, j] * x(j);
+  if constexpr (std::is_same_v<typename InMat::layout_type, std::layout_left>) {
+    for (I i = 0; i < n; i++) {
+      x(i) = b(i);
+    }
+    for (I k = 0; k < n; k++) {
+      I j = lower ? k : n - 1 - k;
+      if constexpr (!unit) {
+        x(j) = divide(x(j), A[j, j]);
+      }
+      for (I i = lower ? j + 1 : 0; i < (lower ? n : j); i++) {
+        x(i) -= term(i, j);
       }
     }
-    if constexpr (std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>) {
-      x(i) = s;
-    } else {
-      x(i) = divide(s, A[i, i]);
+  } else {
+    for (I k = 0; k < n; k++) {
+      I i = lower ? k : n - 1 - k;
+      T s = b(i);
+      for (I j = lower ? 0 : i + 1; j < (lower ? i : n); j++) {
+        s -= term(i, j);
+      }
+      if constexpr (unit) {
+        x(i) = s;
+      } else {
+        x(i) = divide(s, A[i, i]);
+      }
     }
   }
 }
