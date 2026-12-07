@@ -1,0 +1,93 @@
+#include <stdlinalg.hpp>
+
+#include <mdspan>
+#include <type_traits>
+#include <utility>
+#include <version>
+
+#include <gtest/gtest.h>
+
+#include "support/test_support.hpp"
+
+using stdlinalg::layout_transpose;
+using stdlinalg::transposed;
+
+struct custom_layout {
+  template <class Extents>
+  struct mapping : std::layout_left::mapping<Extents> {
+    using layout_type = custom_layout;
+    using std::layout_left::mapping<Extents>::mapping;
+  };
+};
+
+template <class Layout, class Extents = std::dextents<int, 2>>
+using result_t = decltype(transposed(std::declval<std::mdspan<float, Extents, Layout>>()));
+
+template <class Layout>
+using result_layout = typename result_t<Layout>::layout_type;
+
+static_assert(std::is_same_v<result_layout<std::layout_left>, std::layout_right>);
+static_assert(std::is_same_v<result_layout<std::layout_right>, std::layout_left>);
+static_assert(std::is_same_v<result_layout<std::layout_stride>, std::layout_stride>);
+static_assert(std::is_same_v<result_layout<custom_layout>, layout_transpose<custom_layout>>);
+static_assert(std::is_same_v<result_layout<layout_transpose<custom_layout>>, custom_layout>);
+static_assert(std::is_same_v<result_t<std::layout_right, std::extents<int, 3, 4>>,
+                             std::mdspan<float, std::extents<int, 4, 3>, std::layout_left>>);
+
+template <class A, class B>
+void expect_transpose(A a, B at) {
+  ASSERT_EQ(at.extent(0), a.extent(1));
+  ASSERT_EQ(at.extent(1), a.extent(0));
+  EXPECT_EQ(at.stride(0), a.stride(1));
+  EXPECT_EQ(at.stride(1), a.stride(0));
+  for (int i = 0; i < a.extent(0); i++) {
+    for (int j = 0; j < a.extent(1); j++) {
+      EXPECT_EQ((&at[j, i]), (&a[i, j]));
+    }
+  }
+}
+
+template <class Layout>
+class Transposed : public ::testing::Test {};
+using Layouts = ::testing::Types<std::layout_left, std::layout_right, std::layout_stride>;
+TYPED_TEST_SUITE(Transposed, Layouts);
+
+TYPED_TEST(Transposed, ViewsTheSameElements) {
+  auto [a, A] = test::make<double, TypeParam>(std::dextents<int, 2>(3, 5));
+  expect_transpose(A, transposed(A));
+  expect_transpose(transposed(A), transposed(transposed(A)));
+  static_assert(std::is_same_v<decltype(transposed(transposed(A))), decltype(A)>);
+
+  auto [s, S] = test::make<double, TypeParam>(std::extents<int, 2, 4>{});
+  expect_transpose(S, transposed(S));
+  static_assert(decltype(transposed(S))::static_extent(0) == 4);
+
+  auto [z, Z] = test::make<double, TypeParam>(std::dextents<int, 2>(0, 3));
+  expect_transpose(Z, transposed(Z));
+}
+
+TEST(LayoutTranspose, WrapsAnyLayout) {
+  auto [a, A] = test::make<double, custom_layout>(std::dextents<int, 2>(3, 5));
+  auto m = transposed(A).mapping();
+  expect_transpose(A, transposed(A));
+
+  EXPECT_EQ(m.required_span_size(), A.mapping().required_span_size());
+  EXPECT_EQ(m.nested_mapping(), A.mapping());
+  EXPECT_TRUE(m.is_unique() && m.is_exhaustive() && m.is_strided());
+  static_assert(decltype(m)::is_always_unique() && decltype(m)::is_always_strided());
+  EXPECT_EQ(m, transposed(A).mapping());
+
+  custom_layout::mapping<std::dextents<int, 2>> other(std::dextents<int, 2>(5, 3));
+  EXPECT_FALSE(m == transposed(std::mdspan(A.data_handle(), other)).mapping());
+}
+
+TEST(Transposed, PaddedLayouts) {
+#if defined(__cpp_lib_submdspan) && __cpp_lib_submdspan >= 202403L
+  auto [a, A] = test::make<double, std::layout_left_padded<4>>(std::dextents<int, 2>(3, 5));
+  static_assert(std::is_same_v<decltype(transposed(A))::layout_type, std::layout_right_padded<4>>);
+  static_assert(std::is_same_v<decltype(transposed(transposed(A))), decltype(A)>);
+  expect_transpose(A, transposed(A));
+#else
+  GTEST_SKIP() << "standard library has no layout_left_padded";
+#endif
+}
