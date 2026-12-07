@@ -67,6 +67,19 @@ Every issue names its files. Most PRs touch only those files, so merge conflicts
   `static_assert`s. *Preconditions* are `STDLINALG_PRECONDITION(...)` checks.
 - **Test thoroughly.** Use `float`, `double` and `std::complex<double>`, static and dynamic extents,
   `layout_left`/`layout_right`/`layout_stride`, and empty inputs. Compare against a plain loop.
+- **Use `tests/support/test_support.hpp`.** `test::make<T, Layout>(extents, seed)` returns seeded
+  storage and its `mdspan`. `EXPECT_LINALG_NEAR(a, b)` compares scalars, vectors and matrices with
+  a tolerance of a few ulps per element of problem size. `test::poison_unused(A, t, d)` fills what a
+  triangular algorithm must not read with NaN.
+
+  ```cpp
+  TYPED_TEST(Trsv, MatchesReference) {
+    auto [a, A] = test::make<TypeParam, std::layout_left>(std::dextents<int, 2>(8, 8));
+    test::poison_unused(A, stdlinalg::lower_triangle, stdlinalg::explicit_diagonal);
+    ...
+    EXPECT_LINALG_NEAR(x, reference);
+  }
+  ```
 - **Format with `pre-commit`.** It runs a pinned clang-format, so CI and every laptop agree.
   Run `pre-commit run --all-files` before pushing.
 
