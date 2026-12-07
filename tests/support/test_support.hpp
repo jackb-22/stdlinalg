@@ -88,7 +88,7 @@ template <class A, class B>
     if (a.extents() != b.extents()) {
       return ::testing::AssertionFailure() << "extents differ";
     }
-    n = std::max<double>(n, a.extent(0) + (A::rank() == 2 ? a.extent(1) : 0));
+    n = std::max(n, double(a.extent(0)) + (A::rank() == 2 ? double(a.extent(1)) : 0));
     for (I i = 0; i < a.extent(0); i++) {
       if constexpr (A::rank() == 1) {
         if (!close<typename A::value_type>(a[i], b[i], n)) {
