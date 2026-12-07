@@ -14,7 +14,8 @@ namespace stdlinalg {
 
 namespace detail {
 
-// Solves A X = B one column at a time; X may alias B
+// Solves A X = B; X may alias B. Column-major X reuses the trsv kernel per column;
+// row-major X sweeps the triangle once, updating whole rows of X.
 template <bool Right, class InMat1, class Triangle, class DiagonalStorage, class InMat2,
           class OutMat, class BinaryDivideOp>
 void trsm(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat X, BinaryDivideOp divide) {
@@ -22,10 +23,38 @@ void trsm(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat X, BinaryDiv
   static_assert(compatible_static_extents<InMat1, InMat1>(0, 1));
   static_assert(possibly_multipliable<InMat1, OutMat, InMat2>());
   STDLINALG_PRECONDITION(multipliable(A, X, B) && std::cmp_equal(A.extent(0), A.extent(1)));
-  for (typename OutMat::index_type k = 0; k < X.extent(1); k++) {
-    trsv<Right>(
-        A, t, d, [&](auto i) { return B[i, k]; }, [&](auto i) -> decltype(auto) { return X[i, k]; },
-        divide);
+  using I = typename OutMat::index_type;
+  I n = X.extent(0), m = X.extent(1);
+  if constexpr (std::is_same_v<typename OutMat::layout_type, std::layout_right>) {
+    constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
+    for (I i = 0; i < n; i++) {
+      for (I k = 0; k < m; k++) {
+        X[i, k] = B[i, k];
+      }
+    }
+    for (I s = 0; s < n; s++) {
+      I j = lower ? s : n - 1 - s;
+      if constexpr (std::is_same_v<DiagonalStorage, explicit_diagonal_t>) {
+        for (I k = 0; k < m; k++) {
+          X[j, k] = divide(X[j, k], A[j, j]);
+        }
+      }
+      for (I i = lower ? j + 1 : 0; i < (lower ? n : j); i++) {
+        for (I k = 0; k < m; k++) {
+          if constexpr (Right) {
+            X[i, k] -= X[j, k] * A[i, j];
+          } else {
+            X[i, k] -= A[i, j] * X[j, k];
+          }
+        }
+      }
+    }
+  } else {
+    for (I k = 0; k < m; k++) {
+      trsv<Right>(
+          A, t, d, [&](auto i) { return B[i, k]; },
+          [&](auto i) -> decltype(auto) { return X[i, k]; }, divide);
+    }
   }
 }
 

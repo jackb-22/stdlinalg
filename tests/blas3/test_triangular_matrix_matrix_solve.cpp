@@ -51,15 +51,15 @@ auto multiply_back(A a, auto t, auto d, X x) {
   return r;
 }
 
-template <class T, class Layout>
+template <class T, class Layout, class XLayout>
 void check(int n, int m, auto t, auto d) {
   auto [a, A] = test::make<T, Layout>(std::dextents<int, 2>(n, n), 1);
   condition(A);
   test::poison_unused(A, t, d);
   auto [bl, BL] = test::make<T, std::layout_left>(std::dextents<int, 2>(n, m), 2);
   auto [br, BR] = test::make<T, std::layout_right>(std::dextents<int, 2>(m, n), 3);
-  auto [xl, XL] = test::make<T, std::layout_stride>(std::dextents<int, 2>(n, m), 4);
-  auto [xr, XR] = test::make<T, std::layout_stride>(std::dextents<int, 2>(m, n), 5);
+  auto [xl, XL] = test::make<T, XLayout>(std::dextents<int, 2>(n, m), 4);
+  auto [xr, XR] = test::make<T, XLayout>(std::dextents<int, 2>(m, n), 5);
 
   triangular_matrix_matrix_left_solve(A, t, d, BL, XL);
   auto l = multiply_back<false>(A, t, d, XL);
@@ -80,9 +80,11 @@ void check_all(int n, int m) {
   using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
   using stdlinalg::lower_triangle, stdlinalg::upper_triangle;
   auto layouts = [&](auto t, auto d) {
-    check<T, std::layout_left>(n, m, t, d);
-    check<T, std::layout_right>(n, m, t, d);
-    check<T, std::layout_stride>(n, m, t, d);
+    check<T, std::layout_left, std::layout_right>(n, m, t, d);
+    check<T, std::layout_right, std::layout_left>(n, m, t, d);
+    check<T, std::layout_stride, std::layout_stride>(n, m, t, d);
+    check<T, std::layout_left, std::layout_left>(n, m, t, d);
+    check<T, std::layout_right, std::layout_right>(n, m, t, d);
   };
   layouts(lower_triangle, explicit_diagonal);
   layouts(lower_triangle, implicit_unit_diagonal);
