@@ -1,0 +1,62 @@
+#include <stdlinalg.hpp>
+
+#include <complex>
+#include <cstddef>
+#include <limits>
+#include <mdspan>
+#include <type_traits>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "support/test_support.hpp"
+
+using stdlinalg::vector_idx_abs_max;
+
+template <class T>
+class IdxAbsMax : public ::testing::Test {};
+TYPED_TEST_SUITE(IdxAbsMax, test::ValueTypes);
+
+template <class V>
+std::size_t reference(V v) {
+  auto m = [&](int k) { return std::abs(std::real(v[k])) + std::abs(std::imag(v[k])); };
+  int idx = 0;
+  for (int i = 1; i < v.extent(0); i++) {
+    if (m(i) > m(idx)) {
+      idx = i;
+    }
+  }
+  return std::size_t(idx);
+}
+
+TYPED_TEST(IdxAbsMax, MatchesReference) {
+  for (unsigned seed = 1; seed <= 10; seed++) {
+    auto [a, A] = test::make<TypeParam, std::layout_right>(std::dextents<int, 1>(50), seed);
+    auto [s, S] = test::make<TypeParam, std::layout_stride>(std::dextents<int, 1>(50), seed);
+    EXPECT_EQ(vector_idx_abs_max(A), reference(A));
+    EXPECT_EQ(vector_idx_abs_max(S), reference(S));
+  }
+  auto [b, B] = test::make<TypeParam>(std::extents<int, 4>{});
+  EXPECT_EQ(vector_idx_abs_max(B), reference(B));
+}
+
+TYPED_TEST(IdxAbsMax, EmptyReturnsMax) {
+  auto [a, A] = test::make<TypeParam>(std::dextents<int, 1>(0));
+  static_assert(std::is_same_v<decltype(vector_idx_abs_max(A)), unsigned>);
+  EXPECT_EQ(vector_idx_abs_max(A), std::numeric_limits<unsigned>::max());
+}
+
+TYPED_TEST(IdxAbsMax, FirstOfTies) {
+  std::vector<TypeParam> v{TypeParam(1), TypeParam(-3), TypeParam(2), TypeParam(3)};
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(v.data(), 4)), 1u);
+}
+
+TEST(IdxAbsMax, ComplexUsesOneNorm) {
+  std::vector<std::complex<double>> z{{3, 3}, {0, 5}};
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(z.data(), 2)), 0u);
+}
+
+TEST(IdxAbsMax, Integers) {
+  std::vector<int> v{4, -9, 9, 1};
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(v.data(), 4)), 1u);
+}
