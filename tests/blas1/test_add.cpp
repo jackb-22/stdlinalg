@@ -34,6 +34,10 @@ void check(Extents e) {
   EXPECT_LINALG_NEAR(Z, R);
   add(X, Y, Y);
   EXPECT_LINALG_NEAR(Y, R);
+  auto [w, W] = test::make<T, L1>(e, 1);
+  auto [v, Y2] = test::make<T, L2>(e, 2);
+  add(W, Y2, W);
+  EXPECT_LINALG_NEAR(W, R);
 }
 
 template <class T, class Extents>
