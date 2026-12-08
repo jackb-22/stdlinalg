@@ -23,7 +23,7 @@ void blas1(benchmark::State& s, F f, int vectors) {
 }
 
 void sizes(benchmark::Benchmark* b) {
-  b->RangeMultiplier(4)->Range(1 << 8, 1 << 22)->Complexity(benchmark::oN);
+  b->RangeMultiplier(4)->Range(1 << 8, 1 << 22)->Complexity(benchmark::oAuto);
 }
 
 BENCHMARK_CAPTURE(
@@ -84,9 +84,7 @@ void matrix_add(benchmark::State& s, F f) {
 }
 
 BENCHMARK_CAPTURE(matrix_add, column_major, [](M x, M y, M z) { stdlinalg::add(x, y, z); })
-    ->RangeMultiplier(2)
-    ->Range(64, 4096)
-    ->Complexity(benchmark::oNSquared);
+    ->Apply(quadratic);
 BENCHMARK_CAPTURE(matrix_add, column_major_row_loop,
                   [](M x, M y, M z) {
                     for (std::size_t i = 0; i < z.extent(0); i++) {
@@ -95,9 +93,7 @@ BENCHMARK_CAPTURE(matrix_add, column_major_row_loop,
                       }
                     }
                   })
-    ->RangeMultiplier(2)
-    ->Range(64, 4096)
-    ->Complexity(benchmark::oNSquared);
+    ->Apply(quadratic);
 
 void transposed_view(benchmark::State& s) {
   auto n = std::size_t(s.range(0));
@@ -108,4 +104,4 @@ void transposed_view(benchmark::State& s) {
   }
   s.SetComplexityN(s.range(0));
 }
-BENCHMARK(transposed_view)->RangeMultiplier(4)->Range(64, 4096)->Complexity(benchmark::o1);
+BENCHMARK(transposed_view)->Apply(quadratic);

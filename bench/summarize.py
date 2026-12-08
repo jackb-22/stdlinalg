@@ -1,32 +1,47 @@
 #!/usr/bin/env python3
 import json
+import math
 import sys
+from statistics import median
 
 rows = {}
-for path in sys.argv[1:]:
-    for b in json.load(open(path))["benchmarks"]:
-        name = b["run_name"] if b["run_type"] == "aggregate" else b["run_name"].rsplit("/", 1)[0]
-        r = rows.setdefault(name, {})
-        if b.get("aggregate_name") == "BigO":
-            r["fit"] = b["big_o"]
-        elif b.get("aggregate_name") == "RMS":
-            r["rms"] = b["rms"]
-        elif b["run_type"] == "iteration":
-            r["last"] = b
+# Arguments are JSON files, optionally as label=file to rename that file's cblas_* baselines
+for arg in sys.argv[1:]:
+    label, _, path = arg.rpartition("=")
+    with open(path) as f:
+        for b in json.load(f)["benchmarks"]:
+            run = b["run_name"].replace("cblas", label, 1) if label else b["run_name"]
+            if b["run_type"] == "aggregate":
+                if b["aggregate_name"] == "BigO":
+                    rows.setdefault(run, {})["fit"] = b["big_o"].strip("()")
+                continue
+            name, n = run.rsplit("/", 1)
+            rows.setdefault(name, {}).setdefault("runs", {}).setdefault(int(n), []).append(b)
 
 
-def rate(b):
-    if "FLOP/s" in b:
-        return f'{b["FLOP/s"] / 1e9:.2f} GFLOP/s'
-    if "bytes_per_second" in b:
-        return f'{b["bytes_per_second"] / 2**30:.1f} GiB/s'
-    return f'{b["cpu_time"]:.1f} {b["time_unit"]}'
+# Least-squares slope of log(time) against log(n) over the largest half of the sizes,
+# past the caches the smallest sizes fit in: 1 is linear, 2 quadratic, 3 cubic.
+def slope(runs):
+    pts = sorted((n, median(b["cpu_time"] for b in bs)) for n, bs in runs.items())
+    pts = pts[len(pts) // 2 :]
+    xs = [math.log(n) for n, _ in pts]
+    ys = [math.log(t) for _, t in pts]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
 
 
-print("| Benchmark | Fit | RMS | Largest n | Rate | Residual / ε |")
+def rate(bs):
+    if "FLOP/s" in bs[0]:
+        return f'{median(b["FLOP/s"] for b in bs) / 1e9:.2f} GFLOP/s'
+    if "bytes_per_second" in bs[0]:
+        return f'{median(b["bytes_per_second"] for b in bs) / 2**30:.1f} GiB/s'
+    return f'{median(b["cpu_time"] for b in bs):.1f} {bs[0]["time_unit"]}'
+
+
+print("| Benchmark | Best fit | Slope | Largest n | Rate | Residual / ε |")
 print("| --- | --- | --- | --- | --- | --- |")
 for name, r in rows.items():
-    b = r["last"]
-    res = f'{b["residual/eps"]:.2f}' if "residual/eps" in b else ""
-    n = b["name"].rsplit("/", 1)[1]
-    print(f'| `{name}` | O({r["fit"].strip("()")}) | {r["rms"]:.0%} | {n} | {rate(b)} | {res} |')
+    n = max(r["runs"])
+    bs = r["runs"][n]
+    res = f'{median(b["residual/eps"] for b in bs):.2f}' if "residual/eps" in bs[0] else ""
+    print(f'| `{name}` | O({r["fit"]}) | {slope(r["runs"]):.2f} | {n} | {rate(bs)} | {res} |')

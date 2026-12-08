@@ -10,6 +10,11 @@
 #include <cblas.h>
 #endif
 
+// One thread, like the library; OpenMP builds of OpenBLAS ignore OPENBLAS_NUM_THREADS
+#ifdef STDLINALG_BENCH_OPENBLAS
+inline const bool single_threaded = (openblas_set_num_threads(1), true);
+#endif
+
 inline std::vector<double> random_vector(std::size_t n, unsigned seed = 1) {
   std::mt19937 g(seed);
   std::uniform_real_distribution<double> u(-1, 1);
@@ -36,4 +41,19 @@ auto triangular(std::vector<double>& a, std::size_t n) {
 inline void flops(benchmark::State& s, double per_iteration) {
   s.counters["FLOP/s"] =
       benchmark::Counter(per_iteration, benchmark::Counter::kIsIterationInvariantRate);
+}
+
+// Non-power-of-two sizes, so strides don't alias in the cache
+inline void quadratic(benchmark::Benchmark* b) {
+  for (int n : {200, 400, 800, 1600, 3200, 6400}) {
+    b->Arg(n);
+  }
+  b->Complexity(benchmark::oAuto);
+}
+
+inline void cubic(benchmark::Benchmark* b) {
+  for (int n : {50, 100, 200, 400, 800}) {
+    b->Arg(n);
+  }
+  b->Complexity(benchmark::oAuto);
 }

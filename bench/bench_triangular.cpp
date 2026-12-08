@@ -46,20 +46,21 @@ void trsv(benchmark::State& s) {
 // triangular_matrix_vector_product, add, vector_two_norm and vector_idx_abs_max
 template <class A, class Triangle, class X>
 double residual(A a, Triangle t, X x, X b) {
+  using W = std::mdspan<long double, std::dextents<std::size_t, 1>>;
   std::size_t n = x.extent(0), m = x.extent(1);
-  std::vector<double> xk(n), bk(n), r(n), worst(m);
+  std::vector<long double> xk(n), bk(n), r(n), worst(m);
   for (std::size_t k = 0; k < m; k++) {
     for (std::size_t i = 0; i < n; i++) {
       xk[i] = x[i, k];
       bk[i] = -b[i, k];
     }
-    stdlinalg::triangular_matrix_vector_product(a, t, explicit_diagonal, V(xk.data(), n),
-                                                V(r.data(), n));
-    stdlinalg::add(V(r.data(), n), V(bk.data(), n), V(r.data(), n));
+    stdlinalg::triangular_matrix_vector_product(a, t, explicit_diagonal, W(xk.data(), n),
+                                                W(r.data(), n));
+    stdlinalg::add(W(r.data(), n), W(bk.data(), n), W(r.data(), n));
     worst[k] =
-        stdlinalg::vector_two_norm(V(r.data(), n)) / stdlinalg::vector_two_norm(V(bk.data(), n));
+        stdlinalg::vector_two_norm(W(r.data(), n)) / stdlinalg::vector_two_norm(W(bk.data(), n));
   }
-  return worst[stdlinalg::vector_idx_abs_max(V(worst.data(), m))] /
+  return double(worst[stdlinalg::vector_idx_abs_max(W(worst.data(), m))]) /
          std::numeric_limits<double>::epsilon();
 }
 
@@ -86,14 +87,6 @@ void trsm(benchmark::State& s) {
   } else {
     s.counters["residual/eps"] = residual(A, lower_triangle, X, B);
   }
-}
-
-void quadratic(benchmark::Benchmark* b) {
-  b->RangeMultiplier(2)->Range(64, 4096)->Complexity(benchmark::oNSquared);
-}
-
-void cubic(benchmark::Benchmark* b) {
-  b->RangeMultiplier(2)->Range(32, 1024)->Complexity(benchmark::oNCubed);
 }
 
 BENCHMARK(trmv<std::layout_left>)->Apply(quadratic);
