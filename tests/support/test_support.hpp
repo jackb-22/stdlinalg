@@ -183,6 +183,13 @@ bool outside_unchanged(A a, Triangle, T val) {
               }
               continue;
             }
+          } else if constexpr (stdlinalg::detail::is_complex<Elem>) {
+            if (std::isnan(val.real()) || std::isnan(val.imag())) {
+              if (!std::isnan(a[i, j].real()) && !std::isnan(a[i, j].imag())) {
+                return false;
+              }
+              continue;
+            }
           }
           if (!(a[i, j] == val)) {
             return false;
@@ -206,7 +213,7 @@ enum class matrix_kind { symmetric, hermitian, triangular };
 template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle,
           one_of<stdlinalg::implicit_unit_diagonal_t, stdlinalg::explicit_diagonal_t> Diagonal =
               stdlinalg::explicit_diagonal_t>
-auto dense(A a, Triangle, matrix_kind kind, Diagonal = {}) {
+auto dense(A a, Triangle, matrix_kind kind, Diagonal = Diagonal()) {
   using T = std::remove_cv_t<typename A::value_type>;
   using I = typename A::index_type;
   I n = a.extent(0);
@@ -242,11 +249,12 @@ auto dense(A a, Triangle, matrix_kind kind, Diagonal = {}) {
 
 template <class A, class X, class Y>
 void ref_gemv(A a, X x, Y y) {
-  using I = typename Y::index_type;
+  using IY = typename Y::index_type;
+  using IX = typename X::index_type;
   using T = typename Y::value_type;
-  for (I i = 0; i < y.extent(0); i++) {
+  for (IY i = 0; i < y.extent(0); i++) {
     T s{};
-    for (I j = 0; j < x.extent(0); j++) {
+    for (IX j = 0; j < x.extent(0); j++) {
       s += a[i, j] * x[j];
     }
     y[i] = s;
@@ -255,12 +263,13 @@ void ref_gemv(A a, X x, Y y) {
 
 template <class A, class B, class C>
 void ref_gemm(A a, B b, C c) {
-  using I = typename C::index_type;
+  using IC = typename C::index_type;
+  using IA = typename A::index_type;
   using T = typename C::value_type;
-  for (I i = 0; i < c.extent(0); i++) {
-    for (I j = 0; j < c.extent(1); j++) {
+  for (IC i = 0; i < c.extent(0); i++) {
+    for (IC j = 0; j < c.extent(1); j++) {
       T s{};
-      for (I k = 0; k < a.extent(1); k++) {
+      for (IA k = 0; k < a.extent(1); k++) {
         s += a[i, k] * b[k, j];
       }
       c[i, j] = s;
@@ -270,11 +279,16 @@ void ref_gemm(A a, B b, C c) {
 
 template <class T>
 bool close(T a, T b, double n) {
-  if (!std::isfinite(double(std::abs(a))) || !std::isfinite(double(std::abs(b)))) {
+  if constexpr (!std::is_arithmetic_v<T> && !stdlinalg::detail::is_complex<T>) {
+    (void)n;
     return a == b;
+  } else {
+    if (!std::isfinite(double(std::abs(a))) || !std::isfinite(double(std::abs(b)))) {
+      return a == b;
+    }
+    double tol = 16 * std::max(n, 1.0) * std::numeric_limits<real_t<T>>::epsilon();
+    return std::abs(a - b) <= tol * std::max({1.0, double(std::abs(a)), double(std::abs(b))});
   }
-  double tol = 16 * std::max(n, 1.0) * std::numeric_limits<real_t<T>>::epsilon();
-  return std::abs(a - b) <= tol * std::max({1.0, double(std::abs(a)), double(std::abs(b))});
 }
 
 template <class A, class B>

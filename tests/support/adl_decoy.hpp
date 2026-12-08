@@ -63,6 +63,16 @@ inline double matrix_inf_norm(MR a, double init) {
   return stdlinalg::matrix_inf_norm(a, init);
 }
 
+inline void matrix_rank_1_update(VR x, VR y, MR A) {
+  ++hijacks;
+  stdlinalg::matrix_rank_1_update(x, y, A);
+}
+
+inline auto conjugated(VR y) {
+  ++hijacks;
+  return stdlinalg::conjugated(y);
+}
+
 inline double vector_two_norm(VR v, double init) {
   ++hijacks;
   return stdlinalg::vector_two_norm(v, init);
