@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <limits>
 #include <mdspan>
+#include <ostream>
 #include <random>
 #include <type_traits>
 #include <vector>
@@ -118,6 +119,51 @@ template <class A, class B>
       return ::testing::AssertionSuccess();
     }
     return ::testing::AssertionFailure() << a << " vs " << b;
+  }
+}
+
+// Noncommutative 2x2 matrices with integer entries, so algorithms can be checked exactly for the
+// spec's product order. Diagonal blocks with determinant 1 have exact inverses.
+struct mat2 {
+  double a = 0, b = 0, c = 0, d = 0;
+
+  friend mat2 operator+(mat2 x, mat2 y) { return {x.a + y.a, x.b + y.b, x.c + y.c, x.d + y.d}; }
+  friend mat2 operator-(mat2 x, mat2 y) { return {x.a - y.a, x.b - y.b, x.c - y.c, x.d - y.d}; }
+  friend mat2 operator*(mat2 x, mat2 y) {
+    return {x.a * y.a + x.b * y.c, x.a * y.b + x.b * y.d, x.c * y.a + x.d * y.c,
+            x.c * y.b + x.d * y.d};
+  }
+  mat2& operator+=(mat2 y) { return *this = *this + y; }
+  mat2& operator-=(mat2 y) { return *this = *this - y; }
+  friend bool operator==(mat2, mat2) = default;
+  friend std::ostream& operator<<(std::ostream& os, mat2 x) {
+    return os << '[' << x.a << ' ' << x.b << "; " << x.c << ' ' << x.d << ']';
+  }
+};
+
+inline mat2 inverse(mat2 x) {
+  return {x.d, -x.b, -x.c, x.a};
+}
+
+inline constexpr auto left_divide = [](mat2 x, mat2 y) { return inverse(y) * x; };
+inline constexpr auto right_divide = [](mat2 x, mat2 y) { return x * inverse(y); };
+
+// Fills a with small integer blocks; diagonal blocks have determinant 1
+template <class A>
+void fill_mat2(A a, int seed) {
+  using I = typename A::index_type;
+  auto block = [&](I i, I j) {
+    double k = double((int(i) * 7 + int(j) * 3 + seed) % 5 - 2);
+    return i == j ? mat2{1, k, 0, 1} : mat2{k, 1, -k, 2};
+  };
+  for (I i = 0; i < a.extent(0); i++) {
+    if constexpr (A::rank() == 1) {
+      a[i] = block(i, I(i + 1));
+    } else {
+      for (I j = 0; j < a.extent(1); j++) {
+        a[i, j] = block(i, j);
+      }
+    }
   }
 }
 

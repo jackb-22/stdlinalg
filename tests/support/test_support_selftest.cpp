@@ -84,6 +84,13 @@ TEST(Support, PoisonCountsEveryCombination) {
   EXPECT_EQ(count(lower_triangle, implicit_unit_diagonal), 10);
 }
 
+TEST(Support, Mat2IsNoncommutativeWithExactInverses) {
+  test::mat2 x{1, 2, 0, 1}, y{0, 1, 1, 0};
+  EXPECT_NE(x * y, y * x);
+  EXPECT_EQ(test::left_divide(x * y, x), y);
+  EXPECT_EQ(test::right_divide(y * x, x), y);
+}
+
 TEST(Support, PoisonUnused) {
   auto [a, A] = test::make<std::complex<double>>(std::dextents<int, 2>(3, 3));
   test::poison_unused(A, stdlinalg::upper_triangle, stdlinalg::implicit_unit_diagonal);
