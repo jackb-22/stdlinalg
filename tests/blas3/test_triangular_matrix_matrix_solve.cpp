@@ -31,6 +31,9 @@ void condition(A a) {
   using T = typename A::value_type;
   for (int i = 0; i < a.extent(0); i++) {
     for (int j = 0; j < a.extent(1); j++) {
+      if (i != j && stdlinalg::detail::is_layout_blas_packed<typename A::layout_type> && i > j) {
+        continue;
+      }
       a[i, j] = i == j ? a[i, j] + T(2) : a[i, j] / test::real_t<T>(a.extent(0));
     }
   }
@@ -111,6 +114,21 @@ TYPED_TEST(Trsm, MultipliesBack) {
   check_all<TypeParam>(1, 3);
   check_all<TypeParam>(0, 3);
   check_all<TypeParam>(4, 0);
+}
+
+TYPED_TEST(Trsm, PackedLayouts) {
+  using stdlinalg::column_major_t, stdlinalg::row_major_t;
+  using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
+  using stdlinalg::layout_blas_packed, stdlinalg::lower_triangle, stdlinalg::lower_triangle_t;
+  using stdlinalg::upper_triangle, stdlinalg::upper_triangle_t;
+  check<TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>, std::layout_left>(
+      5, 3, upper_triangle, explicit_diagonal);
+  check<TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>, std::layout_right>(
+      5, 3, upper_triangle, implicit_unit_diagonal);
+  check<TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>, std::layout_right>(
+      5, 3, lower_triangle, implicit_unit_diagonal);
+  check<TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>, std::layout_left>(
+      5, 3, lower_triangle, explicit_diagonal);
 }
 
 TEST(Trsm, StaticExtentsAndDivide) {
