@@ -84,4 +84,40 @@ TEST(Trsv, UsesTheGivenDivide) {
                                  std::mdspan(b.data(), 2), divide);
   EXPECT_EQ(calls, 4);
   EXPECT_EQ(b, x);
+
+  std::vector<double> c{2, 1, 0, 4}, e{2, 9}, y(2);
+  std::mdspan<double, std::dextents<int, 2>, std::layout_left> C(c.data(), 2, 2);
+  triangular_matrix_vector_solve(C, stdlinalg::lower_triangle, stdlinalg::explicit_diagonal,
+                                 std::mdspan(e.data(), 2), std::mdspan(y.data(), 2), divide);
+  EXPECT_EQ(calls, 6);
+  EXPECT_EQ(y, (std::vector<double>{1, 2}));
+}
+
+template <class Layout>
+void check_order(auto t, auto d) {
+  using test::mat2;
+  std::vector<mat2> a(25), x(5), b(5), r(5);
+  std::mdspan<mat2, std::dextents<short, 2>, Layout> A(a.data(), short(5), short(5));
+  auto X = std::mdspan<mat2, std::dextents<short, 1>>(x.data(), short(5));
+  test::fill_mat2(A, 1);
+  test::fill_mat2(X, 2);
+  triangular_matrix_vector_product(A, t, d, X, std::mdspan(b.data(), 5));
+  triangular_matrix_vector_solve(A, t, d, std::mdspan(b.data(), 5), std::mdspan(r.data(), 5),
+                                 test::left_divide);
+  EXPECT_EQ(r, x);
+  triangular_matrix_vector_solve(A, t, d, std::mdspan(b.data(), 5), test::left_divide);
+  EXPECT_EQ(b, x);
+}
+
+TEST(Trsv, KeepsProductOrder) {
+  using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
+  using stdlinalg::lower_triangle, stdlinalg::upper_triangle;
+  auto all = [](auto t, auto d) {
+    check_order<std::layout_left>(t, d);
+    check_order<std::layout_right>(t, d);
+  };
+  all(lower_triangle, explicit_diagonal);
+  all(lower_triangle, implicit_unit_diagonal);
+  all(upper_triangle, explicit_diagonal);
+  all(upper_triangle, implicit_unit_diagonal);
 }
