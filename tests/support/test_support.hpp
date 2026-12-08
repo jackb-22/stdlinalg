@@ -113,6 +113,18 @@ auto make(Extents e, unsigned seed = 1) {
   return owned<T, Extents, ActualLayout>{std::move(data), {p, m}};
 }
 
+template <class T, class Triangle, class StorageOrder>
+auto make_packed(int n, unsigned seed = 1) {
+  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::dextents<int, 2>(n, n),
+                                                                       seed);
+}
+
+template <class T, class Triangle, class StorageOrder, int N>
+auto make_packed(unsigned seed = 1) {
+  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::extents<int, N, N>{},
+                                                                       seed);
+}
+
 template <class T, class... Tags>
 concept one_of = (std::is_same_v<T, Tags> || ...);
 
