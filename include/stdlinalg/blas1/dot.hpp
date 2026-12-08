@@ -3,6 +3,7 @@
 #include <stdlinalg/conjugated.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/precision.hpp>
 
 #include <utility>
 
@@ -14,9 +15,11 @@ template <detail::in_vector InVec1, detail::in_vector InVec2, detail::scalar Sca
 Scalar dot(InVec1 v1, InVec2 v2, Scalar init) {
   static_assert(detail::compatible_static_extents<InVec1, InVec2>(0, 0));
   STDLINALG_PRECONDITION(std::cmp_equal(v1.extent(0), v2.extent(0)));
+  using V1 = typename InVec1::value_type;
+  using V2 = typename InVec2::value_type;
   Scalar sum = init;
   for (typename InVec1::index_type i = 0; i < v1.extent(0); i++) {
-    sum += v1[i] * v2[i];
+    sum += detail::promote<Scalar, V1, V2>(v1[i]) * detail::promote<Scalar, V1, V2>(v2[i]);
   }
   return sum;
 }
@@ -26,13 +29,13 @@ template <detail::in_vector InVec1, detail::in_vector InVec2>
 auto dot(InVec1 v1, InVec2 v2) {
   using T = decltype(std::declval<typename InVec1::value_type>() *
                      std::declval<typename InVec2::value_type>());
-  return dot(v1, v2, T{});
+  return stdlinalg::dot(v1, v2, T{});
 }
 
 // Conjugated dot product init + sum of conj(v1[i]) * v2[i] (BLAS xDOTC).
 template <detail::in_vector InVec1, detail::in_vector InVec2, detail::scalar Scalar>
 Scalar dotc(InVec1 v1, InVec2 v2, Scalar init) {
-  return dot(conjugated(v1), v2, init);
+  return stdlinalg::dot(stdlinalg::conjugated(v1), v2, init);
 }
 
 // Conjugated dot product with result type decltype(conj-if-needed(v1[i]) * v2[i]).
@@ -40,7 +43,7 @@ template <detail::in_vector InVec1, detail::in_vector InVec2>
 auto dotc(InVec1 v1, InVec2 v2) {
   using T = decltype(detail::conj_if_needed(std::declval<typename InVec1::value_type>()) *
                      std::declval<typename InVec2::value_type>());
-  return dotc(v1, v2, T{});
+  return stdlinalg::dotc(v1, v2, T{});
 }
 
 }  // namespace stdlinalg
