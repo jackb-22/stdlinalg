@@ -6,6 +6,7 @@
 #include <mdspan>
 #include <memory>
 #include <type_traits>
+#include <vector>
 #include <version>
 
 #include <gtest/gtest.h>
@@ -50,7 +51,7 @@ using S23 = std::mdspan<double, std::extents<int, 2, 3>>;
 using S32 = std::mdspan<double, std::extents<int, 3, 2>>;
 using S2 = std::mdspan<double, std::extents<int, 2>>;
 static_assert(d::possibly_multipliable<S23, S3, S2>() && !d::possibly_multipliable<S23, S2, S2>());
-static_assert(d::possibly_multipliable<S2, S23, S3>());
+static_assert(d::possibly_multipliable<S2, S23, S3>() && !d::possibly_multipliable<S3, S23, S3>());
 static_assert(d::possibly_multipliable<S23, S32, M>() && !d::possibly_multipliable<S23, S23, M>());
 
 TEST(Helpers, AbsIfNeeded) {
@@ -74,6 +75,25 @@ TEST(Helpers, ConjRealImagIfNeeded) {
   static_assert(std::is_same_v<decltype(d::imag_if_needed(3.0f)), float>);
 }
 
+namespace user {
+struct num {
+  double v;
+};
+num abs(num x) {
+  return {x.v < 0 ? -x.v : x.v};
+}
+num conj(const num& x) {
+  return {-x.v};
+}
+}  // namespace user
+
+TEST(Helpers, FindUserOverloadsByAdl) {
+  EXPECT_EQ(d::abs_if_needed(user::num{-2}).v, 2);
+  EXPECT_EQ(d::conj_if_needed(user::num{3}).v, -3);
+  EXPECT_EQ(d::real_if_needed(user::num{3}).v, 3);
+  static_assert(!std::is_invocable_v<decltype(d::abs_if_needed), std::vector<int>>);
+}
+
 TEST(Helpers, AddableAndMultipliable) {
   std::array<double, 6> a{};
   M m23(a.data(), 2, 3), m32(a.data(), 3, 2);
@@ -81,12 +101,15 @@ TEST(Helpers, AddableAndMultipliable) {
 
   EXPECT_TRUE(d::addable(v3, v3, v3));
   EXPECT_FALSE(d::addable(v2, v3, v3));
+  EXPECT_FALSE(d::addable(v3, v2, v3));
   EXPECT_TRUE(d::addable(m23, m23, m23));
   EXPECT_FALSE(d::addable(m23, m32, m23));
+  EXPECT_FALSE(d::addable(m32, m23, m23));
 
   EXPECT_TRUE(d::multipliable(m23, v3, v2));
   EXPECT_FALSE(d::multipliable(m23, v2, v2));
   EXPECT_TRUE(d::multipliable(v2, m23, v3));
+  EXPECT_FALSE(d::multipliable(v3, m23, v3));
   EXPECT_TRUE(d::multipliable(m23, m32, M(a.data(), 2, 2)));
   EXPECT_FALSE(d::multipliable(m23, m23, M(a.data(), 2, 3)));
 }
