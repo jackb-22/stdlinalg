@@ -1,49 +1,68 @@
 # Benchmarks
 
-Google Benchmark timings for the hot algorithms. Each benchmark sweeps the problem size and fits the
-times to the complexity the spec requires, so a wrong loop order or a hidden copy shows up as a bad
-fit, not just a slow number.
+Google Benchmark timings for the algorithms, against Netlib reference BLAS (the same textbook loops)
+and OpenBLAS (blocked and vectorized).
 
 ## Run
 
 ```sh
-cmake --preset bench && cmake --build --preset bench
-./build/bench/bench/bench_blas1 --benchmark_out=blas1.json --benchmark_out_format=json
-./build/bench/bench/bench_triangular --benchmark_out=triangular.json --benchmark_out_format=json
-bench/summarize.py blas1.json triangular.json
+bench/run.sh
 ```
 
-If CMake finds a system BLAS and `cblas.h`, the `cblas_*` baselines are built too. Choose one with
-`-DBLA_VENDOR=OpenBLAS` (tuned) or `-DBLA_VENDOR=Generic` (Netlib reference).
+It builds the suite twice, against OpenBLAS and against Netlib (`openblas` and `cblas` packages),
+runs both, and prints the table below. Close browsers and anything else busy first. Without a system
+BLAS, `cmake --preset bench && cmake --build --preset bench` builds the suite without baselines.
 
 ## Results
 
-Intel i7-10810U, one thread, GCC 16.2, Release. Measured 2026-12-07, without a system BLAS.
+Intel i7-10810U, one thread (OpenBLAS pinned to one), GCC 16.2, Release. Measured 2026-12-08.
 
-| Benchmark | Fit | RMS | Largest n | Rate | Residual / ε |
+| Benchmark | Best fit | Slope | Largest n | Rate | Residual / ε |
 | --- | --- | --- | --- | --- | --- |
-| `blas1/add` | O(N) | 27% | 4194304 | 13.7 GiB/s |  |
-| `blas1/two_norm` | O(N) | 6% | 4194304 | 5.1 GiB/s |  |
-| `blas1/two_norm_naive` | O(N) | 8% | 4194304 | 6.2 GiB/s |  |
-| `blas1/idx_abs_max` | O(N) | 11% | 4194304 | 5.7 GiB/s |  |
-| `matrix_add/column_major` | O(N^2) | 6% | 4096 | 13.3 GiB/s |  |
-| `matrix_add/column_major_row_loop` | O(N^2) | 4% | 4096 | 0.3 GiB/s |  |
-| `transposed_view` | O(1) | 1% | 4096 | 0.5 ns |  |
-| `trmv<std::layout_left>` | O(N^2) | 10% | 4096 | 2.79 GFLOP/s |  |
-| `trmv<std::layout_right>` | O(N^2) | 4% | 4096 | 1.57 GFLOP/s |  |
-| `trsv<std::layout_left>` | O(N^2) | 8% | 4096 | 2.75 GFLOP/s |  |
-| `trsv<std::layout_right>` | O(N^2) | 4% | 4096 | 1.59 GFLOP/s |  |
-| `trsm<false, std::layout_left>` | O(N^3) | 0% | 1024 | 5.51 GFLOP/s | 0.46 |
-| `trsm<false, std::layout_right>` | O(N^3) | 6% | 1024 | 4.83 GFLOP/s | 2.20 |
-| `trsm<true, std::layout_left>` | O(N^3) | 5% | 1024 | 5.07 GFLOP/s | 0.50 |
-| `trsm<true, std::layout_right>` | O(N^3) | 2% | 1024 | 5.10 GFLOP/s | 0.47 |
+| `blas1/add` | O(N) | 1.35 | 4194304 | 15.5 GiB/s |  |
+| `blas1/two_norm` | O(NlgN) | 1.03 | 4194304 | 5.2 GiB/s |  |
+| `blas1/two_norm_naive` | O(N) | 1.04 | 4194304 | 6.2 GiB/s |  |
+| `blas1/idx_abs_max` | O(N) | 1.00 | 4194304 | 5.4 GiB/s |  |
+| `blas1/openblas_daxpy` | O(NlgN) | 1.42 | 4194304 | 15.4 GiB/s |  |
+| `blas1/openblas_dnrm2` | O(NlgN) | 1.15 | 4194304 | 12.1 GiB/s |  |
+| `blas1/openblas_idamax` | O(N^2) | 1.23 | 4194304 | 8.6 GiB/s |  |
+| `matrix_add/column_major` | O(N^2) | 1.96 | 6400 | 14.9 GiB/s |  |
+| `matrix_add/column_major_row_loop` | O(N^3) | 3.13 | 6400 | 0.6 GiB/s |  |
+| `transposed_view` | O(1) | 0.01 | 6400 | 0.5 ns |  |
+| `blas1/netlib_daxpy` | O(NlgN) | 1.35 | 4194304 | 16.9 GiB/s |  |
+| `blas1/netlib_dnrm2` | O(NlgN) | 1.03 | 4194304 | 5.8 GiB/s |  |
+| `blas1/netlib_idamax` | O(NlgN) | 1.05 | 4194304 | 5.7 GiB/s |  |
+| `trmv<std::layout_left>` | O(N^2) | 2.39 | 6400 | 2.08 GFLOP/s |  |
+| `trmv<std::layout_right>` | O(N^2) | 1.75 | 6400 | 1.33 GFLOP/s |  |
+| `trsv<std::layout_left>` | O(N^2) | 1.86 | 6400 | 2.40 GFLOP/s |  |
+| `trsv<std::layout_right>` | O(N^2) | 1.88 | 6400 | 1.38 GFLOP/s |  |
+| `trsm<false, std::layout_left>` | O(N^3) | 3.01 | 800 | 4.54 GFLOP/s | 4.23 |
+| `trsm<false, std::layout_right>` | O(N^3) | 2.94 | 800 | 5.81 GFLOP/s | 4.23 |
+| `trsm<true, std::layout_left>` | O(N^3) | 2.96 | 800 | 5.70 GFLOP/s | 4.23 |
+| `trsm<true, std::layout_right>` | O(N^3) | 2.99 | 800 | 4.67 GFLOP/s | 4.25 |
+| `openblas_dtrmv` | O(N^2) | 2.26 | 6400 | 3.81 GFLOP/s |  |
+| `openblas_dtrsv` | O(N^2) | 2.56 | 6400 | 3.62 GFLOP/s |  |
+| `openblas_dtrsm` | O(N^3) | 2.78 | 800 | 35.19 GFLOP/s |  |
+| `netlib_dtrmv` | O(N^2) | 2.00 | 6400 | 2.27 GFLOP/s |  |
+| `netlib_dtrsv` | O(N^2) | 2.07 | 6400 | 1.84 GFLOP/s |  |
+| `netlib_dtrsm` | O(N^3) | 2.95 | 800 | 3.22 GFLOP/s |  |
 
-- **Fit** is Google Benchmark's least-squares fit to the named complexity, and **RMS** its error.
-  `add`'s 27% is the cache hierarchy, not the algorithm: throughput falls from L1 to DRAM.
-- `transposed` is O(1), and it is why `add` on a column-major matrix runs at 13.3 GiB/s against
-  0.3 GiB/s for a row loop.
-- `vector_two_norm` never overflows or underflows, at about 18% over a naive sum of squares.
-- `trmv` and `trsv` walk column-major matrices by column: 0.11 → 2.8 GFLOP/s at n = 4096.
-- `trsm` reaches 4.8–5.5 GFLOP/s for every side and layout. Its residual
-  max ‖A x − b‖ / ‖b‖, in units of machine epsilon, is computed with our own
-  `triangular_matrix_vector_product`, `add`, `vector_two_norm` and `vector_idx_abs_max`.
+- **Slope** is the least-squares slope of log(time) against log(n) over the largest half of the
+  sizes: 1 is linear, 2 quadratic, 3 cubic. **Best fit** is Google Benchmark's choice among
+  O(1), O(lg N), O(N), O(N lg N), O(N²) and O(N³); it can't separate neighbours like O(N) and
+  O(N lg N) over these ranges, so read the slope. Rates are at the largest size.
+- `trsm` is cubic (slope 2.94–3.01) for every side and layout, and 1.4–1.8× faster than Netlib.
+  OpenBLAS is 6–8× faster again, through blocking into matrix products and SIMD.
+- Its **residual** is the worst ‖A x − b‖ / ‖b‖ over the columns, in units of machine epsilon,
+  computed in `long double` with our own `triangular_matrix_vector_product`, `add`,
+  `vector_two_norm` and `vector_idx_abs_max`.
+- `trmv` and `trsv` walk column-major matrices by column, as reference BLAS does, and match it.
+  Slopes above 2 on column-major input are memory bandwidth: every size in the fit is past the
+  12 MiB L3.
+- `add` writes y = x + y in place, like `daxpy`, and matches both libraries. BLAS 1 slopes above 1
+  are the drop from L2/L3 to DRAM bandwidth, not extra work.
+- `transposed` is O(1). Through it, `add` on a column-major matrix runs at 14.9 GiB/s against
+  0.6 GiB/s for a row loop.
+- `vector_two_norm` uses the same algorithm as Netlib's `dnrm2` and runs at its speed, 1.2× the
+  time of a naive sum of squares that overflows past 1e154. Its tests check the overflow, underflow
+  and mixed-magnitude cases.
