@@ -43,6 +43,26 @@ inline void swap_elements(MR x, MR y) {
   stdlinalg::swap_elements(x, y);
 }
 
+inline void scale(double alpha, MR x) {
+  ++hijacks;
+  stdlinalg::scale(alpha, x);
+}
+
+inline double vector_abs_sum(VR v, double init) {
+  ++hijacks;
+  return stdlinalg::vector_abs_sum(v, init);
+}
+
+inline double matrix_one_norm(MR a, double init) {
+  ++hijacks;
+  return stdlinalg::matrix_one_norm(a, init);
+}
+
+inline double matrix_inf_norm(MR a, double init) {
+  ++hijacks;
+  return stdlinalg::matrix_inf_norm(a, init);
+}
+
 inline double vector_two_norm(VR v, double init) {
   ++hijacks;
   return stdlinalg::vector_two_norm(v, init);
