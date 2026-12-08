@@ -20,7 +20,7 @@ TYPED_TEST_SUITE(TwoNorm, test::ValueTypes);
 template <class V>
 long double reference(V v) {
   long double s = 0;
-  for (int i = 0; i < v.extent(0); i++) {
+  for (typename V::index_type i = 0; i < v.extent(0); i++) {
     s += std::norm(std::complex<long double>(v[i]));
   }
   return std::sqrt(s);
@@ -38,26 +38,32 @@ TYPED_TEST(TwoNorm, MatchesReference) {
   EXPECT_EQ(vector_two_norm(test::make<TypeParam>(std::dextents<int, 1>(0)).view), R(0));
 }
 
+// A ratio fails on 0, inf and nan, which an absolute tolerance would let through
+template <class T>
+void expect_norm(std::vector<T> v) {
+  auto V = std::mdspan(v.data(), v.size());
+  EXPECT_NEAR(double((long double)vector_two_norm(V) / reference(V)), 1.0, 1e-5);
+}
+
 TYPED_TEST(TwoNorm, NeitherOverflowsNorUnderflows) {
   using R = test::real_t<TypeParam>;
   using L = std::numeric_limits<R>;
-  for (R big : {L::max() / 4, R(3) * std::sqrt(L::max())}) {
-    std::vector<TypeParam> v(4, TypeParam(big));
-    EXPECT_LINALG_NEAR(vector_two_norm(std::mdspan(v.data(), 4)), 2 * big);
-  }
-  for (R tiny : {L::denorm_min() * 8, L::min()}) {
-    std::vector<TypeParam> v(4, TypeParam(tiny));
-    EXPECT_LINALG_NEAR(vector_two_norm(std::mdspan(v.data(), 4)), 2 * tiny);
+  for (R x : {L::max() / 4, R(3) * std::sqrt(L::max()), L::denorm_min() * 8, L::min()}) {
+    expect_norm(std::vector<TypeParam>(4, TypeParam(x)));
   }
 }
 
-TYPED_TEST(TwoNorm, MixesMagnitudes) {
+TYPED_TEST(TwoNorm, CombinesMagnitudes) {
   using R = test::real_t<TypeParam>;
   using L = std::numeric_limits<R>;
-  std::vector<TypeParam> v{TypeParam(3), TypeParam(L::min()), TypeParam(4)};
-  EXPECT_LINALG_NEAR(vector_two_norm(std::mdspan(v.data(), 3)), R(5));
-  v[1] = TypeParam(L::max() / 8);
-  EXPECT_LINALG_NEAR(vector_two_norm(std::mdspan(v.data(), 3)), L::max() / 8);
+  R tsml = std::ldexp(R(1), (L::min_exponent - 1) / 2);
+  R tbig = std::ldexp(R(1), (L::max_exponent - L::digits + 1) / 2);
+  auto t = [](R x) { return TypeParam(x); };
+  expect_norm(std::vector{t(tsml * 2), t(tsml / 2), t(tsml * 3)});
+  expect_norm(std::vector{t(tbig * 4), t(tbig / 2), t(1)});
+  expect_norm(std::vector{t(tbig * 4), t(tsml / 2), t(1)});
+  expect_norm(std::vector{t(tsml / 2), t(tsml / 4)});
+  expect_norm(std::vector{t(3), t(L::min()), t(4)});
 }
 
 TYPED_TEST(TwoNorm, PropagatesNanAndInf) {
