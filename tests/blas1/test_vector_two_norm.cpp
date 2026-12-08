@@ -1,5 +1,6 @@
 #include <stdlinalg.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <complex>
 #include <limits>
@@ -17,13 +18,22 @@ template <class T>
 class TwoNorm : public ::testing::Test {};
 TYPED_TEST_SUITE(TwoNorm, test::ValueTypes);
 
+// Scaled by the largest |v_i| so no square overflows or underflows. An unscaled sum of squares
+// only works where long double is wider than double (x86 Linux), not on MSVC or Apple Silicon.
 template <class V>
 long double reference(V v) {
+  long double m = 0;
+  for (typename V::index_type i = 0; i < v.extent(0); i++) {
+    m = std::max(m, std::abs(std::complex<long double>(v[i])));
+  }
+  if (m == 0 || !std::isfinite(m)) {
+    return m;
+  }
   long double s = 0;
   for (typename V::index_type i = 0; i < v.extent(0); i++) {
-    s += std::norm(std::complex<long double>(v[i]));
+    s += std::norm(std::complex<long double>(v[i]) / m);
   }
-  return std::sqrt(s);
+  return m * std::sqrt(s);
 }
 
 TYPED_TEST(TwoNorm, MatchesReference) {
