@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/precision.hpp>
 #include <stdlinalg/detail/sum_of_squares.hpp>
 
 #include <complex>
@@ -8,16 +9,6 @@
 #include <utility>
 
 namespace stdlinalg {
-
-namespace detail {
-
-template <class T>
-constexpr bool floating_or_complex = std::is_floating_point_v<T>;
-
-template <class T>
-constexpr bool floating_or_complex<std::complex<T>> = true;
-
-}  // namespace detail
 
 // [linalg.algs.blas1.nrm2]
 template <detail::in_vector InVec, detail::scalar Scalar>
@@ -43,7 +34,7 @@ Scalar vector_two_norm(InVec v, Scalar init) {
 template <detail::in_vector InVec>
 auto vector_two_norm(InVec v) {
   using A = decltype(detail::abs_if_needed(std::declval<typename InVec::value_type>()));
-  return vector_two_norm(v, decltype(std::declval<A>() * std::declval<A>()){});
+  return stdlinalg::vector_two_norm(v, decltype(std::declval<A>() * std::declval<A>()){});
 }
 
 }  // namespace stdlinalg
