@@ -7,21 +7,56 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <execution>
 #include <limits>
 #include <mdspan>
 #include <ostream>
 #include <random>
 #include <type_traits>
 #include <vector>
+#include <version>
 
 #include <gtest/gtest.h>
 
 namespace test {
 
 using ValueTypes = ::testing::Types<float, double, std::complex<float>, std::complex<double>>;
+using IntegralTypes = ::testing::Types<int, unsigned, short>;
+
+#if defined(__cpp_lib_execution)
+template <class P>
+struct Pol {
+  static const P& get();
+};
+
+template <>
+inline const std::execution::sequenced_policy& Pol<std::execution::sequenced_policy>::get() {
+  return std::execution::seq;
+}
+template <>
+inline const std::execution::parallel_policy& Pol<std::execution::parallel_policy>::get() {
+  return std::execution::par;
+}
+template <>
+inline const std::execution::parallel_unsequenced_policy&
+Pol<std::execution::parallel_unsequenced_policy>::get() {
+  return std::execution::par_unseq;
+}
+template <>
+inline const std::execution::unsequenced_policy& Pol<std::execution::unsequenced_policy>::get() {
+  return std::execution::unseq;
+}
+
+using PolicyTypes = ::testing::Types<Pol<std::execution::sequenced_policy>,
+                                     Pol<std::execution::parallel_policy>,
+                                     Pol<std::execution::parallel_unsequenced_policy>,
+                                     Pol<std::execution::unsequenced_policy>>;
+#endif
 
 template <class T>
 using real_t = decltype(std::abs(T{}));
+
+struct layout_stride_row {};
 
 template <class T, class Extents, class Layout>
 struct owned {
@@ -40,6 +75,16 @@ auto mapping(Extents e) {
       stride *= std::max(e.extent(r), I(1));
     }
     return std::layout_stride::mapping<Extents>(e, s);
+  } else if constexpr (std::is_same_v<Layout, layout_stride_row>) {
+    using I = typename Extents::index_type;
+    std::array<I, Extents::rank()> s;
+    I stride = 2;
+    for (std::size_t k = Extents::rank(); k > 0; k--) {
+      std::size_t r = k - 1;
+      s[r] = stride;
+      stride *= std::max(e.extent(r), I(1));
+    }
+    return std::layout_stride::mapping<Extents>(e, s);
   } else {
     return typename Layout::template mapping<Extents>(e);
   }
@@ -48,19 +93,24 @@ auto mapping(Extents e) {
 template <class T, class Layout = std::layout_right, class Extents>
 auto make(Extents e, unsigned seed = 1) {
   auto m = mapping<Layout>(e);
+  using ActualLayout = typename decltype(m)::layout_type;
   std::vector<T> data(std::size_t(m.required_span_size()));
   std::mt19937 g(seed);
-  std::uniform_real_distribution<real_t<T>> u(-1, 1);
   for (auto& x : data) {
-    if constexpr (std::is_arithmetic_v<T>) {
+    if constexpr (std::is_integral_v<T>) {
+      std::uniform_int_distribution<long long> u(std::is_signed_v<T> ? -9 : 0, 9);
+      x = static_cast<T>(u(g));
+    } else if constexpr (std::is_arithmetic_v<T>) {
+      std::uniform_real_distribution<real_t<T>> u(-1, 1);
       x = u(g);
     } else {
+      std::uniform_real_distribution<real_t<T>> u(-1, 1);
       auto re = u(g);
       x = T(re, u(g));
     }
   }
   auto p = data.data();
-  return owned<T, Extents, Layout>{std::move(data), {p, m}};
+  return owned<T, Extents, ActualLayout>{std::move(data), {p, m}};
 }
 
 template <class T, class... Tags>
@@ -73,11 +123,135 @@ void poison_unused(A a, Triangle t, Diagonal d) {
   T nan(std::numeric_limits<real_t<T>>::quiet_NaN());
   constexpr bool upper = std::is_same_v<decltype(t), stdlinalg::upper_triangle_t>;
   constexpr bool unit = std::is_same_v<decltype(d), stdlinalg::implicit_unit_diagonal_t>;
-  for (typename A::index_type i = 0; i < a.extent(0); i++) {
-    for (typename A::index_type j = 0; j < a.extent(1); j++) {
-      if ((upper ? i > j : i < j) || (unit && i == j)) {
-        a[i, j] = nan;
+  if constexpr (stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>) {
+    if constexpr (unit) {
+      for (typename A::index_type i = 0; i < a.extent(0); i++) {
+        a[i, i] = nan;
       }
+    }
+  } else {
+    for (typename A::index_type i = 0; i < a.extent(0); i++) {
+      for (typename A::index_type j = 0; j < a.extent(1); j++) {
+        if ((upper ? i > j : i < j) || (unit && i == j)) {
+          a[i, j] = nan;
+        }
+      }
+    }
+  }
+}
+
+template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle, class T>
+void fill_outside(A a, Triangle, T val) {
+  if constexpr (!stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>) {
+    constexpr bool upper = std::is_same_v<Triangle, stdlinalg::upper_triangle_t>;
+    for (typename A::index_type i = 0; i < a.extent(0); i++) {
+      for (typename A::index_type j = 0; j < a.extent(1); j++) {
+        if (upper ? i > j : i < j) {
+          a[i, j] = val;
+        }
+      }
+    }
+  }
+}
+
+template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle, class T>
+bool outside_unchanged(A a, Triangle, T val) {
+  if constexpr (stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>) {
+    return true;
+  } else {
+    constexpr bool upper = std::is_same_v<Triangle, stdlinalg::upper_triangle_t>;
+    for (typename A::index_type i = 0; i < a.extent(0); i++) {
+      for (typename A::index_type j = 0; j < a.extent(1); j++) {
+        if (upper ? i > j : i < j) {
+          using Elem = typename A::value_type;
+          if constexpr (std::is_floating_point_v<Elem>) {
+            if (std::isnan(val)) {
+              if (!std::isnan(a[i, j])) {
+                return false;
+              }
+              continue;
+            }
+          }
+          if (!(a[i, j] == val)) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+}
+
+template <class A>
+void force_real_diagonal(A a) {
+  for (typename A::index_type i = 0; i < a.extent(0); i++) {
+    a[i, i] = stdlinalg::detail::real_if_needed(a[i, i]);
+  }
+}
+
+enum class matrix_kind { symmetric, hermitian, triangular };
+
+template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle,
+          one_of<stdlinalg::implicit_unit_diagonal_t, stdlinalg::explicit_diagonal_t> Diagonal =
+              stdlinalg::explicit_diagonal_t>
+auto dense(A a, Triangle, matrix_kind kind, Diagonal = {}) {
+  using T = std::remove_cv_t<typename A::value_type>;
+  using I = typename A::index_type;
+  I n = a.extent(0);
+  auto e = std::dextents<I, 2>(n, n);
+  std::vector<T> data(std::size_t(n) * std::size_t(n));
+  auto p = data.data();
+  std::mdspan<T, std::dextents<I, 2>> out(p, e);
+  constexpr bool upper = std::is_same_v<Triangle, stdlinalg::upper_triangle_t>;
+  for (I i = 0; i < n; i++) {
+    for (I j = 0; j < n; j++) {
+      if (i == j) {
+        if (kind == matrix_kind::triangular &&
+            std::is_same_v<Diagonal, stdlinalg::implicit_unit_diagonal_t>) {
+          out[i, j] = T(1);
+        } else if (kind == matrix_kind::hermitian) {
+          out[i, j] = T(stdlinalg::detail::real_if_needed(a[i, i]));
+        } else {
+          out[i, j] = a[i, i];
+        }
+      } else if (upper ? i < j : i > j) {
+        out[i, j] = a[i, j];
+      } else if (kind == matrix_kind::symmetric) {
+        out[i, j] = a[j, i];
+      } else if (kind == matrix_kind::hermitian) {
+        out[i, j] = stdlinalg::detail::conj_if_needed(a[j, i]);
+      } else {
+        out[i, j] = T{};
+      }
+    }
+  }
+  return owned<T, std::dextents<I, 2>, std::layout_right>{std::move(data), out};
+}
+
+template <class A, class X, class Y>
+void ref_gemv(A a, X x, Y y) {
+  using I = typename Y::index_type;
+  using T = typename Y::value_type;
+  for (I i = 0; i < y.extent(0); i++) {
+    T s{};
+    for (I j = 0; j < x.extent(0); j++) {
+      s += a[i, j] * x[j];
+    }
+    y[i] = s;
+  }
+}
+
+template <class A, class B, class C>
+void ref_gemm(A a, B b, C c) {
+  using I = typename C::index_type;
+  using T = typename C::value_type;
+  for (I i = 0; i < c.extent(0); i++) {
+    for (I j = 0; j < c.extent(1); j++) {
+      T s{};
+      for (I k = 0; k < a.extent(1); k++) {
+        s += a[i, k] * b[k, j];
+      }
+      c[i, j] = s;
     }
   }
 }
@@ -170,3 +344,9 @@ void fill_mat2(A a, int seed) {
 }  // namespace test
 
 #define EXPECT_LINALG_NEAR(...) EXPECT_TRUE(::test::near(__VA_ARGS__))
+#define EXPECT_PRECONDITION_DEATH(...)                  \
+  do {                                                  \
+    GTEST_FLAG_SET(death_test_style, "threadsafe");     \
+    EXPECT_DEATH({ __VA_ARGS__; },                      \
+                 "stdlinalg precondition failed");      \
+  } while (0)

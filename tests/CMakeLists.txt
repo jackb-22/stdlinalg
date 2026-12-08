@@ -13,9 +13,16 @@ FetchContent_MakeAvailable(googletest)
 file(GLOB_RECURSE STDLINALG_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.cpp")
 
 foreach(source IN LISTS STDLINALG_TEST_SOURCES)
-  get_filename_component(name "${source}" NAME_WE)
+  file(RELATIVE_PATH rel "${CMAKE_CURRENT_SOURCE_DIR}" "${source}")
+  string(REGEX REPLACE "\\.cpp$" "" name "${rel}")
+  string(REPLACE "/" "_" name "${name}")
   add_executable(${name} "${source}")
   target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_compile_options(
+    ${name}
+    PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/FI${CMAKE_CURRENT_SOURCE_DIR}/support/precondition.hpp>"
+            "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-include>"
+            "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:${CMAKE_CURRENT_SOURCE_DIR}/support/precondition.hpp>")
   target_link_libraries(${name} PRIVATE stdlinalg::stdlinalg stdlinalg::options GTest::gtest_main)
   if(NOT STDLINALG_TEST_STD)
     target_compile_definitions(${name} PRIVATE STDLINALG_FORCE_BUNDLED)
