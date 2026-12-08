@@ -38,6 +38,11 @@ inline void add(MR x, MR y, MR z) {
   stdlinalg::add(x, y, z);
 }
 
+inline void swap_elements(MR x, MR y) {
+  ++hijacks;
+  stdlinalg::swap_elements(x, y);
+}
+
 inline double vector_two_norm(VR v, double init) {
   ++hijacks;
   return stdlinalg::vector_two_norm(v, init);
