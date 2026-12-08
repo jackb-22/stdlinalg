@@ -56,7 +56,22 @@ TEST(IdxAbsMax, ComplexUsesOneNorm) {
   EXPECT_EQ(vector_idx_abs_max(std::mdspan(z.data(), 2)), 0u);
 }
 
+TYPED_TEST(IdxAbsMax, AllZerosReturnsZero) {
+  std::vector<TypeParam> v(3);
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(v.data(), 3)), 0u);
+}
+
+TEST(IdxAbsMax, NanMatchesReferenceBlas) {
+  double nan = std::numeric_limits<double>::quiet_NaN();
+  std::vector<double> v{1, nan, 2};
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(v.data(), 3)), 2u);
+}
+
 TEST(IdxAbsMax, Integers) {
   std::vector<int> v{4, -9, 9, 1};
   EXPECT_EQ(vector_idx_abs_max(std::mdspan(v.data(), 4)), 1u);
+  std::vector<int> m{1, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()};
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(m.data(), 3)), 1u);
+  std::vector<unsigned> u{3, std::numeric_limits<unsigned>::max(), 7};
+  EXPECT_EQ(vector_idx_abs_max(std::mdspan(u.data(), 3)), 1u);
 }

@@ -2,7 +2,9 @@
 
 #include <stdlinalg/detail/helpers.hpp>
 
+#include <concepts>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 namespace stdlinalg {
@@ -10,19 +12,28 @@ namespace stdlinalg {
 // [linalg.algs.blas1.iamax]
 template <detail::in_vector InVec>
 typename InVec::size_type vector_idx_abs_max(InVec v) {
-  auto mag = [](const auto& x) {
-    return detail::abs_if_needed(detail::real_if_needed(x)) +
-           detail::abs_if_needed(detail::imag_if_needed(x));
+  using V = typename InVec::value_type;
+  auto mag = [](const V& x) {
+    if constexpr (std::signed_integral<V>) {
+      using U = std::make_unsigned_t<V>;
+      return x < 0 ? U(U(0) - U(x)) : U(x);
+    } else {
+      return detail::abs_if_needed(detail::real_if_needed(x)) +
+             detail::abs_if_needed(detail::imag_if_needed(x));
+    }
   };
-  using T = decltype(mag(std::declval<typename InVec::value_type>()));
-  static_assert(requires(T a) { a < a; });
+  using T = decltype(mag(std::declval<V>()));
+  static_assert(requires { std::declval<T>() < std::declval<T>(); });
 
   using S = typename InVec::size_type;
-  S idx = std::numeric_limits<S>::max();
-  T best{};
-  for (typename InVec::index_type i = 0; i < v.extent(0); i++) {
+  if (v.extent(0) == 0) {
+    return std::numeric_limits<S>::max();
+  }
+  S idx = 0;
+  T best = mag(v[0]);
+  for (typename InVec::index_type i = 1; i < v.extent(0); i++) {
     T a = mag(v[i]);
-    if (i == 0 || best < a) {
+    if (best < a) {
       idx = S(i);
       best = a;
     }
