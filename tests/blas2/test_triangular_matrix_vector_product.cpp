@@ -80,3 +80,35 @@ TYPED_TEST(Trmv, MatchesReference) {
   check_all<TypeParam>(std::dextents<int, 2>(1, 1));
   check_all<TypeParam>(std::dextents<int, 2>(0, 0));
 }
+
+template <class Layout>
+void check_order(auto t, auto d) {
+  using test::mat2;
+  std::vector<mat2> a(25), x(5), y(5), z(5), r(5);
+  std::mdspan<mat2, std::dextents<short, 2>, Layout> A(a.data(), short(5), short(5));
+  auto X = std::mdspan<mat2, std::dextents<short, 1>>(x.data(), short(5));
+  test::fill_mat2(A, 1);
+  test::fill_mat2(X, 2);
+  test::fill_mat2(std::mdspan(y.data(), 5), 3);
+  auto ref = reference(A, t, d, X);
+  for (std::size_t i = 0; i < 5; i++) {
+    r[i] = y[i] + ref[i];
+  }
+  triangular_matrix_vector_product(A, t, d, X, std::mdspan(y.data(), 5), std::mdspan(z.data(), 5));
+  EXPECT_EQ(z, r);
+  triangular_matrix_vector_product(A, t, d, X);
+  EXPECT_EQ(x, ref);
+}
+
+TEST(Trmv, KeepsProductOrder) {
+  using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
+  using stdlinalg::lower_triangle, stdlinalg::upper_triangle;
+  auto all = [](auto t, auto d) {
+    check_order<std::layout_left>(t, d);
+    check_order<std::layout_right>(t, d);
+  };
+  all(lower_triangle, explicit_diagonal);
+  all(lower_triangle, implicit_unit_diagonal);
+  all(upper_triangle, explicit_diagonal);
+  all(upper_triangle, implicit_unit_diagonal);
+}

@@ -31,7 +31,7 @@ void trmv(InMat A, Triangle, DiagonalStorage, InVec x, OutVec z, Y... y) {
   constexpr bool by_column = std::is_same_v<typename InMat::layout_type, std::layout_left>;
   I n = A.extent(0);
   for (I k = 0; k < n; k++) {
-    I i = lower ? n - 1 - k : k;
+    I i = lower ? I(n - 1 - k) : k;
     typename InVec::value_type xi = x[i];
     typename OutVec::value_type s{};
     ((s = y[i]), ...);
