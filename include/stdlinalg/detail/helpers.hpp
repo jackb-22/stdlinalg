@@ -248,29 +248,35 @@ constexpr bool possibly_multipliable() {
 // [linalg.helpers.precond], preconditions
 constexpr bool addable(const in_vector auto& in1, const in_vector auto& in2,
                        const in_vector auto& out) {
-  return out.extent(0) == in1.extent(0) && out.extent(0) == in2.extent(0);
+  return std::cmp_equal(out.extent(0), in1.extent(0)) &&
+         std::cmp_equal(out.extent(0), in2.extent(0));
 }
 
 constexpr bool addable(const in_matrix auto& in1, const in_matrix auto& in2,
                        const in_matrix auto& out) {
-  return out.extent(0) == in1.extent(0) && out.extent(1) == in1.extent(1) &&
-         out.extent(0) == in2.extent(0) && out.extent(1) == in2.extent(1);
+  return std::cmp_equal(out.extent(0), in1.extent(0)) &&
+         std::cmp_equal(out.extent(1), in1.extent(1)) &&
+         std::cmp_equal(out.extent(0), in2.extent(0)) &&
+         std::cmp_equal(out.extent(1), in2.extent(1));
 }
 
 constexpr bool multipliable(const in_matrix auto& in_mat, const in_vector auto& in_vec,
                             const in_vector auto& out_vec) {
-  return out_vec.extent(0) == in_mat.extent(0) && in_mat.extent(1) == in_vec.extent(0);
+  return std::cmp_equal(out_vec.extent(0), in_mat.extent(0)) &&
+         std::cmp_equal(in_mat.extent(1), in_vec.extent(0));
 }
 
 constexpr bool multipliable(const in_vector auto& in_vec, const in_matrix auto& in_mat,
                             const in_vector auto& out_vec) {
-  return out_vec.extent(0) == in_mat.extent(1) && in_mat.extent(0) == in_vec.extent(0);
+  return std::cmp_equal(out_vec.extent(0), in_mat.extent(1)) &&
+         std::cmp_equal(in_mat.extent(0), in_vec.extent(0));
 }
 
 constexpr bool multipliable(const in_matrix auto& in_mat1, const in_matrix auto& in_mat2,
                             const in_matrix auto& out_mat) {
-  return out_mat.extent(0) == in_mat1.extent(0) && out_mat.extent(1) == in_mat2.extent(1) &&
-         in_mat1.extent(1) == in_mat2.extent(0);
+  return std::cmp_equal(out_mat.extent(0), in_mat1.extent(0)) &&
+         std::cmp_equal(out_mat.extent(1), in_mat2.extent(1)) &&
+         std::cmp_equal(in_mat1.extent(1), in_mat2.extent(0));
 }
 
 }  // namespace stdlinalg::detail
