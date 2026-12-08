@@ -83,17 +83,16 @@ void matrix_add(benchmark::State& s, F f) {
   s.SetBytesProcessed(std::int64_t(s.iterations()) * 3 * std::int64_t(n * n * sizeof(double)));
 }
 
-BENCHMARK_CAPTURE(matrix_add, column_major, [](M x, M y, M z) { stdlinalg::add(x, y, z); })
-    ->Apply(quadratic);
-BENCHMARK_CAPTURE(matrix_add, column_major_row_loop,
-                  [](M x, M y, M z) {
-                    for (std::size_t i = 0; i < z.extent(0); i++) {
-                      for (std::size_t j = 0; j < z.extent(1); j++) {
-                        z[i, j] = x[i, j] + y[i, j];
-                      }
-                    }
-                  })
-    ->Apply(quadratic);
+BENCHMARK_CAPTURE(matrix_add, column_major, [](M x, M y, M z) {
+  stdlinalg::add(x, y, z);
+})->Apply(quadratic);
+BENCHMARK_CAPTURE(matrix_add, column_major_row_loop, [](M x, M y, M z) {
+  for (std::size_t i = 0; i < z.extent(0); i++) {
+    for (std::size_t j = 0; j < z.extent(1); j++) {
+      z[i, j] = x[i, j] + y[i, j];
+    }
+  }
+})->Apply(quadratic);
 
 void transposed_view(benchmark::State& s) {
   auto n = std::size_t(s.range(0));
