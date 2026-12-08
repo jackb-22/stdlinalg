@@ -87,6 +87,7 @@ TEST(Transposed, PaddedLayouts) {
   static_assert(std::is_same_v<decltype(transposed(A))::layout_type, std::layout_right_padded<4>>);
   static_assert(std::is_same_v<decltype(transposed(transposed(A))), decltype(A)>);
   expect_transpose(A, transposed(A));
+  expect_transpose(transposed(A), transposed(transposed(A)));
 #else
   GTEST_SKIP() << "standard library has no layout_left_padded";
 #endif
