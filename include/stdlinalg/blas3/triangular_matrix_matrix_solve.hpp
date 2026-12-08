@@ -33,7 +33,7 @@ void trsm(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat X, BinaryDiv
       }
     }
     for (I s = 0; s < n; s++) {
-      I j = lower ? s : n - 1 - s;
+      I j = lower ? s : I(n - 1 - s);
       if constexpr (std::is_same_v<DiagonalStorage, explicit_diagonal_t>) {
         for (I k = 0; k < m; k++) {
           X[j, k] = divide(X[j, k], A[j, j]);
@@ -51,7 +51,7 @@ void trsm(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat X, BinaryDiv
     }
   } else {
     for (I k = 0; k < m; k++) {
-      trsv<Right>(
+      trsv<typename OutMat::value_type, Right>(
           A, t, d, [&](auto i) { return B[i, k]; },
           [&](auto i) -> decltype(auto) { return X[i, k]; }, divide);
     }

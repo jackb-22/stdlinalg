@@ -51,6 +51,15 @@ auto multiply_back(A a, auto t, auto d, X x) {
   return r;
 }
 
+template <class S, class D>
+void copy(S s, D d) {
+  for (int i = 0; i < s.extent(0); i++) {
+    for (int j = 0; j < s.extent(1); j++) {
+      d[i, j] = s[i, j];
+    }
+  }
+}
+
 template <class T, class Layout, class XLayout>
 void check(int n, int m, auto t, auto d) {
   auto [a, A] = test::make<T, Layout>(std::dextents<int, 2>(n, n), 1);
@@ -69,10 +78,14 @@ void check(int n, int m, auto t, auto d) {
   auto r = multiply_back<true>(A, t, d, XR);
   EXPECT_LINALG_NEAR(std::mdspan(r.data(), m, n), BR);
 
-  triangular_matrix_matrix_left_solve(A, t, d, BL);
-  EXPECT_LINALG_NEAR(BL, XL);
-  triangular_matrix_matrix_right_solve(A, t, d, BR);
-  EXPECT_LINALG_NEAR(BR, XR);
+  auto [cl, CL] = test::make<T, XLayout>(std::dextents<int, 2>(n, m), 6);
+  auto [cr, CR] = test::make<T, XLayout>(std::dextents<int, 2>(m, n), 7);
+  copy(BL, CL);
+  copy(BR, CR);
+  triangular_matrix_matrix_left_solve(A, t, d, CL);
+  EXPECT_LINALG_NEAR(CL, XL);
+  triangular_matrix_matrix_right_solve(A, t, d, CR);
+  EXPECT_LINALG_NEAR(CR, XR);
 }
 
 template <class T>
@@ -117,4 +130,64 @@ TEST(Trsm, StaticExtentsAndDivide) {
   triangular_matrix_matrix_right_solve(A, stdlinalg::lower_triangle, stdlinalg::explicit_diagonal,
                                        B, divide);
   EXPECT_EQ(calls, 8);
+  EXPECT_EQ(b, (std::vector<double>{0.5, 1, 2.25, 4.5}));
+}
+
+template <bool Right, class A, class X, class B>
+void product(A a, auto t, auto d, X x, B b) {
+  bool lower = std::is_same_v<decltype(t), stdlinalg::lower_triangle_t>;
+  bool unit = std::is_same_v<decltype(d), stdlinalg::implicit_unit_diagonal_t>;
+  auto in = [&](int i, int j) { return i == j || (lower ? j < i : j > i); };
+  for (int i = 0; i < b.extent(0); i++) {
+    for (int j = 0; j < b.extent(1); j++) {
+      test::mat2 s{};
+      for (int k = 0; k < a.extent(0); k++) {
+        if (Right && in(k, j)) {
+          s += k == j && unit ? x[i, k] : x[i, k] * a[k, j];
+        } else if (!Right && in(i, k)) {
+          s += i == k && unit ? x[k, j] : a[i, k] * x[k, j];
+        }
+      }
+      b[i, j] = s;
+    }
+  }
+}
+
+template <class Layout, class XLayout>
+void check_order(auto t, auto d) {
+  using M = std::mdspan<test::mat2, std::dextents<int, 2>, XLayout>;
+  std::vector<test::mat2> a(16), x(12), b(12), r(12);
+  std::mdspan<test::mat2, std::dextents<int, 2>, Layout> A(a.data(), 4, 4);
+  test::fill_mat2(A, 1);
+  for (bool right : {false, true}) {
+    M X(x.data(), right ? 3 : 4, right ? 4 : 3), B(b.data(), X.extents()), R(r.data(), X.extents());
+    test::fill_mat2(X, 2);
+    if (right) {
+      product<true>(A, t, d, X, B);
+      triangular_matrix_matrix_right_solve(A, t, d, B, R, test::right_divide);
+      EXPECT_EQ(r, x);
+      triangular_matrix_matrix_right_solve(A, t, d, B, test::right_divide);
+    } else {
+      product<false>(A, t, d, X, B);
+      triangular_matrix_matrix_left_solve(A, t, d, B, R, test::left_divide);
+      EXPECT_EQ(r, x);
+      triangular_matrix_matrix_left_solve(A, t, d, B, test::left_divide);
+    }
+    EXPECT_EQ(b, x);
+  }
+}
+
+TEST(Trsm, KeepsProductOrder) {
+  using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
+  using stdlinalg::lower_triangle, stdlinalg::upper_triangle;
+  auto all = [](auto t, auto d) {
+    check_order<std::layout_left, std::layout_left>(t, d);
+    check_order<std::layout_left, std::layout_right>(t, d);
+    check_order<std::layout_right, std::layout_left>(t, d);
+    check_order<std::layout_right, std::layout_right>(t, d);
+  };
+  all(lower_triangle, explicit_diagonal);
+  all(lower_triangle, implicit_unit_diagonal);
+  all(upper_triangle, explicit_diagonal);
+  all(upper_triangle, implicit_unit_diagonal);
 }
