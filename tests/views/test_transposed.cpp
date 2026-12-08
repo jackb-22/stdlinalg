@@ -3,6 +3,7 @@
 #include <mdspan>
 #include <type_traits>
 #include <utility>
+#include <vector>
 #include <version>
 
 #include <gtest/gtest.h>
@@ -81,13 +82,40 @@ TEST(LayoutTranspose, WrapsAnyLayout) {
   EXPECT_FALSE(m == transposed(std::mdspan(A.data_handle(), other)).mapping());
 }
 
-TEST(Transposed, PaddedLayouts) {
 #if defined(__cpp_lib_submdspan) && __cpp_lib_submdspan >= 202403L
-  auto [a, A] = test::make<double, std::layout_left_padded<4>>(std::dextents<int, 2>(3, 5));
-  static_assert(std::is_same_v<decltype(transposed(A))::layout_type, std::layout_right_padded<4>>);
+template <class Padded, class Expected>
+void check_padded(std::dextents<int, 2> e) {
+  auto [a, A] = test::make<double, Padded>(e);
+  static_assert(std::is_same_v<typename decltype(transposed(A))::layout_type, Expected>);
   static_assert(std::is_same_v<decltype(transposed(transposed(A))), decltype(A)>);
   expect_transpose(A, transposed(A));
   expect_transpose(transposed(A), transposed(transposed(A)));
+}
+#endif
+
+TEST(Transposed, PaddedLayouts) {
+#if defined(__cpp_lib_submdspan) && __cpp_lib_submdspan >= 202403L
+  using std::dynamic_extent, std::layout_left_padded, std::layout_right_padded;
+  using D = std::dextents<int, 2>;
+  // The padded extent is a multiple of the padding value
+  check_padded<layout_left_padded<4>, layout_right_padded<4>>(D(4, 5));
+  check_padded<layout_right_padded<4>, layout_left_padded<4>>(D(5, 4));
+  // ...or not: stride 8 is not a valid padding value for padding_value 4 (#55)
+  check_padded<layout_left_padded<4>, layout_right_padded<4>>(D(3, 5));
+  check_padded<layout_left_padded<4>, layout_right_padded<4>>(D(5, 3));
+  check_padded<layout_right_padded<4>, layout_left_padded<4>>(D(3, 5));
+  // Dynamic padding: an empty padded extent gives stride 0, which is not a valid padding value
+  check_padded<layout_left_padded<dynamic_extent>, layout_right_padded<dynamic_extent>>(D(0, 3));
+  check_padded<layout_right_padded<dynamic_extent>, layout_left_padded<dynamic_extent>>(D(3, 0));
+  check_padded<layout_left_padded<dynamic_extent>, layout_right_padded<dynamic_extent>>(D(5, 3));
+
+  // Dynamic padding with an explicit padding value: 5 rows padded to 8
+  std::vector<double> v(8 * 3);
+  using M = layout_left_padded<dynamic_extent>::mapping<D>;
+  std::mdspan A(v.data(), M(D(5, 3), 4));
+  ASSERT_EQ(A.stride(1), 8);
+  expect_transpose(A, transposed(A));
+  static_assert(std::is_same_v<decltype(transposed(transposed(A))), decltype(A)>);
 #else
   GTEST_SKIP() << "standard library has no layout_left_padded";
 #endif
