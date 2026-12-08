@@ -69,7 +69,8 @@ Every issue names its files. Most PRs touch only those files, so merge conflicts
   `layout_left`/`layout_right`/`layout_stride`, and empty inputs. Compare against a plain loop.
 - **Use `tests/support/test_support.hpp`.** `test::make<T, Layout>(extents, seed)` returns seeded
   storage and its `mdspan`. `EXPECT_LINALG_NEAR(a, b)` compares scalars, vectors and matrices with
-  a tolerance of a few ulps per element of problem size. `test::poison_unused(A, t, d)` fills what a
+  a tolerance of a few ulps per element of problem size; pass the inner dimension as a third argument
+  for reductions and products. `test::poison_unused(A, t, d)` fills what a
   triangular algorithm must not read with NaN.
 
   ```cpp

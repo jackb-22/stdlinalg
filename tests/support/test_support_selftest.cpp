@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cmath>
 #include <complex>
+#include <limits>
 #include <mdspan>
 
 #include <gtest/gtest.h>
@@ -52,6 +54,34 @@ TEST(Support, NearComparesElementwise) {
   EXPECT_FALSE(test::near(A, std::mdspan(b.data(), 3, 2)));
   auto [x, X] = test::make<double>(std::dextents<int, 1>(4));
   EXPECT_LINALG_NEAR(X, std::mdspan(x.data(), 4));
+}
+
+TEST(Support, NearRejectsNanAndInf) {
+  double nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_FALSE(test::near(nan, 1.0));
+  EXPECT_FALSE(test::near(1.0, nan));
+  double inf = std::numeric_limits<double>::infinity();
+  EXPECT_FALSE(test::near(inf, 1e300));
+  EXPECT_LINALG_NEAR(inf, inf);
+}
+
+TEST(Support, StrideBuilderHandlesEmptyExtents) {
+  auto [z, Z] = test::make<double, std::layout_stride>(std::dextents<int, 2>(0, 3));
+  EXPECT_GT(Z.stride(0), 0);
+  EXPECT_GT(Z.stride(1), 0);
+}
+
+TEST(Support, PoisonCountsEveryCombination) {
+  using namespace stdlinalg;
+  auto count = [](auto t, auto d) {
+    auto [a, A] = test::make<double>(std::dextents<int, 2>(4, 4));
+    test::poison_unused(A, t, d);
+    return std::ranges::count_if(a, [](double x) { return std::isnan(x); });
+  };
+  EXPECT_EQ(count(upper_triangle, explicit_diagonal), 6);
+  EXPECT_EQ(count(lower_triangle, explicit_diagonal), 6);
+  EXPECT_EQ(count(upper_triangle, implicit_unit_diagonal), 10);
+  EXPECT_EQ(count(lower_triangle, implicit_unit_diagonal), 10);
 }
 
 TEST(Support, PoisonUnused) {
