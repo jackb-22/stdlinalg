@@ -90,4 +90,9 @@ inline void triangular_matrix_matrix_right_solve(MR A, stdlinalg::lower_triangle
   stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, div);
 }
 
+inline double matrix_inf_norm(MR a, double init) {
+  ++hijacks;
+  return stdlinalg::matrix_inf_norm(a, init);
+}
+
 }  // namespace user
