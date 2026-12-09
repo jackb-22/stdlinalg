@@ -1,8 +1,8 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <complex>
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <vector>
 
@@ -56,19 +56,19 @@ void check(Extents e) {
 
 template <class T, class Extents>
 void check_layouts(Extents e) {
-  check<T, std::layout_right, std::layout_right>(e);
-  check<T, std::layout_left, std::layout_stride>(e);
-  check<T, std::layout_stride, std::layout_right>(e);
+  check<T, stdlinalg::detail::mds::layout_right, stdlinalg::detail::mds::layout_right>(e);
+  check<T, stdlinalg::detail::mds::layout_left, stdlinalg::detail::mds::layout_stride>(e);
+  check<T, stdlinalg::detail::mds::layout_stride, stdlinalg::detail::mds::layout_right>(e);
 }
 
 TYPED_TEST(Dot, MatchesReference) {
-  check_layouts<TypeParam>(std::dextents<int, 1>(37));
-  check_layouts<TypeParam>(std::extents<int, 5>{});
-  check_layouts<TypeParam>(std::dextents<int, 1>(1));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 1>(37));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::extents<int, 5>{});
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 1>(1));
 }
 
 TYPED_TEST(Dot, EmptyReturnsInit) {
-  auto [a, A] = test::make<TypeParam>(std::dextents<int, 1>(0), 1);
+  auto [a, A] = test::make<TypeParam>(stdlinalg::detail::mds::dextents<int, 1>(0), 1);
   TypeParam init(7);
   EXPECT_EQ(dot(A, A, init), init);
   EXPECT_EQ(dotc(A, A, init), init);
@@ -78,8 +78,8 @@ TYPED_TEST(Dot, EmptyReturnsInit) {
 TEST(Dot, DotcConjugatesTheFirstArgument) {
   using cd = std::complex<double>;
   std::vector<cd> x{{1, 2}}, y{{3, 4}};
-  auto X = std::mdspan(x.data(), 1);
-  auto Y = std::mdspan(y.data(), 1);
+  auto X = stdlinalg::detail::mds::mdspan(x.data(), 1);
+  auto Y = stdlinalg::detail::mds::mdspan(y.data(), 1);
   EXPECT_EQ(dot(X, Y), cd(1, 2) * cd(3, 4));
   EXPECT_EQ(dotc(X, Y), cd(1, -2) * cd(3, 4));
   EXPECT_EQ(dotc(Y, X), cd(3, -4) * cd(1, 2));
@@ -89,8 +89,8 @@ TEST(Dot, DotcConjugatesTheFirstArgument) {
 // would lose both 1s against 2^24.
 TEST(Dot, AccumulatesInScalarPrecision) {
   std::vector<float> x{16777216.0f, 1.0f, 1.0f}, ones(3, 1.0f);
-  auto X = std::mdspan(x.data(), 3);
-  auto O = std::mdspan(ones.data(), 3);
+  auto X = stdlinalg::detail::mds::mdspan(x.data(), 3);
+  auto O = stdlinalg::detail::mds::mdspan(ones.data(), 3);
   EXPECT_EQ(dot(X, O), 16777216.0f);
   auto d = dot(X, O, 0.0);
   static_assert(std::is_same_v<decltype(d), double>);
@@ -101,9 +101,9 @@ TEST(Dot, ResultTypes) {
   std::vector<float> f(2, 1.0f);
   std::vector<std::complex<float>> c(2, {1, 1});
   std::vector<int> i{2, 3};
-  auto F = std::mdspan(f.data(), 2);
-  auto C = std::mdspan(c.data(), 2);
-  auto I = std::mdspan(i.data(), 2);
+  auto F = stdlinalg::detail::mds::mdspan(f.data(), 2);
+  auto C = stdlinalg::detail::mds::mdspan(c.data(), 2);
+  auto I = stdlinalg::detail::mds::mdspan(i.data(), 2);
   static_assert(std::is_same_v<decltype(dot(F, C)), std::complex<float>>);
   static_assert(std::is_same_v<decltype(dotc(C, F)), std::complex<float>>);
   static_assert(std::is_same_v<decltype(dot(I, I)), int>);
@@ -114,8 +114,9 @@ TEST(Dot, ResultTypes) {
 
 TEST(Dot, ConstInputsAndMixedExtents) {
   std::vector<double> x{1, 2, 3}, y{4, 5, 6};
-  std::mdspan<const double, std::extents<int, 3>> X(x.data());
-  std::mdspan<const double, std::dextents<std::size_t, 1>> Y(y.data(), 3);
+  stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::extents<int, 3>> X(x.data());
+  stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::dextents<std::size_t, 1>> Y(
+      y.data(), 3);
   EXPECT_EQ(dot(X, Y), 32.0);
   EXPECT_EQ(dotc(X, Y, 1.0), 33.0);
 }
@@ -124,8 +125,8 @@ TEST(Dot, ConstInputsAndMixedExtents) {
 TEST(Dot, KeepsProductOrder) {
   using test::mat2;
   std::vector<mat2> a(4), b(4);
-  auto A = std::mdspan(a.data(), 4);
-  auto B = std::mdspan(b.data(), 4);
+  auto A = stdlinalg::detail::mds::mdspan(a.data(), 4);
+  auto B = stdlinalg::detail::mds::mdspan(b.data(), 4);
   test::fill_mat2(A, 1);
   test::fill_mat2(B, 2);
   mat2 expect{};
@@ -138,11 +139,12 @@ TEST(Dot, KeepsProductOrder) {
 
 TEST(Dot, ScalarPrecisionRemarks) {
   float a = 1.0f + 0x1p-12f;
-  std::mdspan<float, std::dextents<int, 1>> v(&a, 1);
+  stdlinalg::detail::mds::mdspan<float, stdlinalg::detail::mds::dextents<int, 1>> v(&a, 1);
   EXPECT_DOUBLE_EQ(dot(v, v, 0.0), double(a) * double(a));
 
   std::complex<float> c{1.0f + 0x1p-12f, 1.0f - 0x1p-12f};
-  std::mdspan<std::complex<float>, std::dextents<int, 1>> vc(&c, 1);
+  stdlinalg::detail::mds::mdspan<std::complex<float>, stdlinalg::detail::mds::dextents<int, 1>> vc(
+      &c, 1);
   auto got = dotc(vc, vc, std::complex<double>{0.0, 0.0});
   auto expected = std::conj(std::complex<double>(c)) * std::complex<double>(c);
   EXPECT_DOUBLE_EQ(got.real(), expected.real());
