@@ -1,6 +1,6 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
-#include <mdspan>
 #include <set>
 #include <type_traits>
 #include <vector>
@@ -47,7 +47,7 @@ struct throwing_idx {
 
 TYPED_TEST(PackedLayout, MemberTypes) {
   using L = typename TypeParam::layout;
-  using E = std::dextents<int, 2>;
+  using E = stdlinalg::detail::mds::dextents<int, 2>;
   using M = typename L::template mapping<E>;
   static_assert(std::is_same_v<typename L::triangle_type, typename TypeParam::triangle>);
   static_assert(std::is_same_v<typename L::storage_order_type, typename TypeParam::order>);
@@ -60,8 +60,8 @@ TYPED_TEST(PackedLayout, MemberTypes) {
 
 TYPED_TEST(PackedLayout, TriviallyCopyableRegular) {
   using L = typename TypeParam::layout;
-  using MD = typename L::template mapping<std::dextents<int, 2>>;
-  using MS = typename L::template mapping<std::extents<int, 4, 4>>;
+  using MD = typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>>;
+  using MS = typename L::template mapping<stdlinalg::detail::mds::extents<int, 4, 4>>;
   static_assert(std::is_trivially_copyable_v<MD>);
   static_assert(std::regular<MD>);
   static_assert(std::is_trivially_copyable_v<MS>);
@@ -70,12 +70,12 @@ TYPED_TEST(PackedLayout, TriviallyCopyableRegular) {
 
 TYPED_TEST(PackedLayout, RequiredSpanSize) {
   using L = typename TypeParam::layout;
-  using MD = typename L::template mapping<std::dextents<int, 2>>;
+  using MD = typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>>;
   for (int n : {0, 1, 2, 5}) {
-    MD m(std::dextents<int, 2>(n, n));
+    MD m(stdlinalg::detail::mds::dextents<int, 2>(n, n));
     EXPECT_EQ(m.required_span_size(), n * (n + 1) / 2);
   }
-  typename L::template mapping<std::extents<int, 5, 5>> ms;
+  typename L::template mapping<stdlinalg::detail::mds::extents<int, 5, 5>> ms;
   EXPECT_EQ(ms.required_span_size(), 15);
 }
 
@@ -84,7 +84,8 @@ TYPED_TEST(PackedLayout, OffsetsMatchBlas) {
   using Tri = typename TypeParam::triangle;
   using Ord = typename TypeParam::order;
   constexpr int n = 5;
-  typename L::template mapping<std::dextents<int, 2>> m(std::dextents<int, 2>(n, n));
+  typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>> m(
+      stdlinalg::detail::mds::dextents<int, 2>(n, n));
   std::set<int> seen;
   for (int i = 0; i < n; i++) {
     for (int j = 0; j < n; j++) {
@@ -115,7 +116,8 @@ TYPED_TEST(PackedLayout, OffsetsMatchBlas) {
 
 TYPED_TEST(PackedLayout, SymmetricOffsets) {
   using L = typename TypeParam::layout;
-  typename L::template mapping<std::dextents<int, 2>> m(std::dextents<int, 2>(5, 5));
+  typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>> m(
+      stdlinalg::detail::mds::dextents<int, 2>(5, 5));
   for (int i = 0; i < 5; i++) {
     for (int j = 0; j < 5; j++) {
       EXPECT_EQ(m(i, j), m(j, i));
@@ -125,16 +127,17 @@ TYPED_TEST(PackedLayout, SymmetricOffsets) {
 
 TYPED_TEST(PackedLayout, UniqueStrided) {
   using L = typename TypeParam::layout;
-  using MD = typename L::template mapping<std::dextents<int, 2>>;
-  using M11 = typename L::template mapping<std::extents<int, 1, 1>>;
-  using M1D = typename L::template mapping<std::extents<int, 1, std::dynamic_extent>>;
+  using MD = typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>>;
+  using M11 = typename L::template mapping<stdlinalg::detail::mds::extents<int, 1, 1>>;
+  using M1D = typename L::template mapping<
+      stdlinalg::detail::mds::extents<int, 1, stdlinalg::detail::mds::dynamic_extent>>;
 
   static_assert(M11::is_always_unique() && M11::is_always_strided() && M11::is_always_exhaustive());
   static_assert(M1D::is_always_unique() && M1D::is_always_strided() && M1D::is_always_exhaustive());
   static_assert(!MD::is_always_unique() && !MD::is_always_strided() && MD::is_always_exhaustive());
 
   for (int n : {0, 1}) {
-    MD m(std::dextents<int, 2>(n, n));
+    MD m(stdlinalg::detail::mds::dextents<int, 2>(n, n));
     EXPECT_TRUE(m.is_unique());
     EXPECT_TRUE(m.is_strided());
     EXPECT_TRUE(m.is_exhaustive());
@@ -142,7 +145,7 @@ TYPED_TEST(PackedLayout, UniqueStrided) {
     EXPECT_EQ(m.stride(1), 1);
   }
   for (int n : {2, 4}) {
-    MD m(std::dextents<int, 2>(n, n));
+    MD m(stdlinalg::detail::mds::dextents<int, 2>(n, n));
     EXPECT_FALSE(m.is_unique());
     EXPECT_FALSE(m.is_strided());
     EXPECT_TRUE(m.is_exhaustive());
@@ -151,8 +154,8 @@ TYPED_TEST(PackedLayout, UniqueStrided) {
 
 TYPED_TEST(PackedLayout, ConvertingCtor) {
   using L = typename TypeParam::layout;
-  using MS = typename L::template mapping<std::extents<int, 3, 3>>;
-  using MD = typename L::template mapping<std::dextents<int, 2>>;
+  using MS = typename L::template mapping<stdlinalg::detail::mds::extents<int, 3, 3>>;
+  using MD = typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>>;
   static_assert(std::is_convertible_v<MS, MD>);
   static_assert(!std::is_convertible_v<MD, MS>);
   static_assert(std::is_constructible_v<MS, MD>);
@@ -168,19 +171,19 @@ TYPED_TEST(PackedLayout, ConvertingCtor) {
 
 TYPED_TEST(PackedLayout, Equality) {
   using L = typename TypeParam::layout;
-  using MS = typename L::template mapping<std::extents<int, 3, 3>>;
-  using MD = typename L::template mapping<std::dextents<int, 2>>;
+  using MS = typename L::template mapping<stdlinalg::detail::mds::extents<int, 3, 3>>;
+  using MD = typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>>;
   MS ms;
-  MD md3(std::dextents<int, 2>(3, 3));
-  MD md4(std::dextents<int, 2>(4, 4));
+  MD md3(stdlinalg::detail::mds::dextents<int, 2>(3, 3));
+  MD md4(stdlinalg::detail::mds::dextents<int, 2>(4, 4));
   EXPECT_EQ(ms, md3);
   EXPECT_NE(ms, md4);
 }
 
 TYPED_TEST(PackedLayout, IndexCast) {
   using L = typename TypeParam::layout;
-  using MD = typename L::template mapping<std::dextents<int, 2>>;
-  MD m(std::dextents<int, 2>(4, 4));
+  using MD = typename L::template mapping<stdlinalg::detail::mds::dextents<int, 2>>;
+  MD m(stdlinalg::detail::mds::dextents<int, 2>(4, 4));
   EXPECT_EQ(m(short(1), std::size_t(2)), m(1, 2));
   EXPECT_EQ(m(noexcept_idx{1}, noexcept_idx{2}), m(1, 2));
   static_assert(requires { m(noexcept_idx{0}, 1); });
@@ -193,11 +196,12 @@ TYPED_TEST(PackedLayout, MdspanAccessAndConcepts) {
   using Tri = typename TypeParam::triangle;
   using Ord = typename TypeParam::order;
   auto [data, A] = test::make_packed<double, Tri, Ord>(4);
-  A[1, 3] = 42.0;
-  EXPECT_EQ((A[3, 1]), 42.0);
+  stdlinalg::detail::at(A, 1, 3) = 42.0;
+  EXPECT_EQ((stdlinalg::detail::at(A, 3, 1)), 42.0);
 
-  using MD = std::mdspan<double, std::dextents<int, 2>, L>;
-  using CMD = std::mdspan<const double, std::dextents<int, 2>, L>;
+  using MD = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>, L>;
+  using CMD =
+      stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::dextents<int, 2>, L>;
   static_assert(stdlinalg::detail::in_matrix<MD>);
   static_assert(stdlinalg::detail::in_matrix<CMD>);
   static_assert(!stdlinalg::detail::out_matrix<MD>);
@@ -219,7 +223,7 @@ TYPED_TEST(PackedLayout, TransposedFlipsTags) {
       std::is_same_v<typename decltype(At)::layout_type, layout_blas_packed<OppTri, OppOrd>>);
   for (int i = 0; i < 4; i++) {
     for (int j = 0; j < 4; j++) {
-      EXPECT_EQ((&At[i, j]), (&A[j, i]));
+      EXPECT_EQ((&stdlinalg::detail::at(At, i, j)), (&stdlinalg::detail::at(A, j, i)));
     }
   }
   auto Att = transposed(At);
@@ -229,26 +233,31 @@ TYPED_TEST(PackedLayout, TransposedFlipsTags) {
 TEST(PackedLayoutExtra, RankMandateNegativeProbe) {
   // Rank-3 extents violate mapping's static_assert Mandate, so mapping<extents<int, 2, 2, 2>> is
   // ill-formed; only valid rank-2 mappings satisfy detail::is_layout_blas_packed.
-  using M2 = layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::extents<int, 2, 2>>;
+  using M2 =
+      layout_blas_packed<upper_triangle_t,
+                         column_major_t>::mapping<stdlinalg::detail::mds::extents<int, 2, 2>>;
   static_assert(sizeof(M2) > 0);
 }
 
 TEST(PackedDeath, NonSquare) {
-  using M = layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::dextents<int, 2>>;
-  EXPECT_PRECONDITION_DEATH((void)M(std::dextents<int, 2>(3, 4)));
+  using M = layout_blas_packed<upper_triangle_t,
+                               column_major_t>::mapping<stdlinalg::detail::mds::dextents<int, 2>>;
+  EXPECT_PRECONDITION_DEATH((void)M(stdlinalg::detail::mds::dextents<int, 2>(3, 4)));
 }
 
 TEST(PackedDeath, NotRepresentable) {
   using M =
-      layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::dextents<signed char, 2>>;
-  M ok(std::dextents<signed char, 2>(10, 10));
+      layout_blas_packed<upper_triangle_t,
+                         column_major_t>::mapping<stdlinalg::detail::mds::dextents<signed char, 2>>;
+  M ok(stdlinalg::detail::mds::dextents<signed char, 2>(10, 10));
   EXPECT_EQ(ok.required_span_size(), 55);
-  EXPECT_PRECONDITION_DEATH((void)M(std::dextents<signed char, 2>(12, 12)));
+  EXPECT_PRECONDITION_DEATH((void)M(stdlinalg::detail::mds::dextents<signed char, 2>(12, 12)));
 }
 
 TEST(PackedDeath, IndexOutOfRange) {
-  using M = layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::dextents<int, 2>>;
-  M m(std::dextents<int, 2>(3, 3));
+  using M = layout_blas_packed<upper_triangle_t,
+                               column_major_t>::mapping<stdlinalg::detail::mds::dextents<int, 2>>;
+  M m(stdlinalg::detail::mds::dextents<int, 2>(3, 3));
   EXPECT_PRECONDITION_DEATH((void)m(3, 0));
   EXPECT_PRECONDITION_DEATH((void)m(-1, 0));
 }
