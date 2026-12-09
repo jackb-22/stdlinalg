@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/triangular.hpp>
@@ -75,6 +76,33 @@ template <detail::in_matrix InMat, detail::triangle Triangle,
 void triangular_matrix_vector_product(InMat A, Triangle t, DiagonalStorage d, InVec1 x, InVec2 y,
                                       OutVec z) {
   detail::trmv(A, t, d, x, z, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_vector InVec, detail::out_vector OutVec>
+void triangular_matrix_vector_product(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                      DiagonalStorage d, InVec x, OutVec y) {
+  (void)exec;
+  stdlinalg::triangular_matrix_vector_product(A, t, d, x, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_vector InOutVec>
+void triangular_matrix_vector_product(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                      DiagonalStorage d, InOutVec y) {
+  (void)exec;
+  stdlinalg::triangular_matrix_vector_product(A, t, d, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_vector InVec1, detail::in_vector InVec2, detail::out_vector OutVec>
+void triangular_matrix_vector_product(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                      DiagonalStorage d, InVec1 x, InVec2 y, OutVec z) {
+  (void)exec;
+  stdlinalg::triangular_matrix_vector_product(A, t, d, x, y, z);
 }
 
 }  // namespace stdlinalg

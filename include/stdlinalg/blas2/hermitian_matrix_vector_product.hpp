@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/triangular.hpp>
@@ -58,6 +59,23 @@ void hermitian_matrix_vector_product(InMat A, Triangle t, InVec1 x, InVec2 y, Ou
   STDLINALG_PRECONDITION(std::cmp_equal(A.extent(0), A.extent(1)) &&
                          detail::multipliable(A, x, y) && detail::addable(y, y, z));
   detail::hemv(A, t, x, z, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::in_vector InVec, detail::out_vector OutVec>
+void hermitian_matrix_vector_product(ExecutionPolicy&& exec, InMat A, Triangle t, InVec x,
+                                     OutVec y) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_vector_product(A, t, x, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::in_vector InVec1, detail::in_vector InVec2,
+          detail::out_vector OutVec>
+void hermitian_matrix_vector_product(ExecutionPolicy&& exec, InMat A, Triangle t, InVec1 x,
+                                     InVec2 y, OutVec z) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_vector_product(A, t, x, y, z);
 }
 
 }  // namespace stdlinalg
