@@ -27,7 +27,11 @@ add_library(stdlinalg::stdlinalg ALIAS stdlinalg)
 target_include_directories(
   stdlinalg INTERFACE $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
                       $<INSTALL_INTERFACE:include>)
-target_compile_features(stdlinalg INTERFACE cxx_std_23)
+target_compile_features(stdlinalg INTERFACE cxx_std_20)
+if(NOT STDLINALG_HAS_STD_MDSPAN)
+  target_link_libraries(stdlinalg INTERFACE std::mdspan)
+  target_compile_definitions(stdlinalg INTERFACE STDLINALG_USE_EXPERIMENTAL_MDSPAN)
+endif()
 if(STDLINALG_FORCE_BUNDLED)
   target_compile_definitions(stdlinalg INTERFACE STDLINALG_FORCE_BUNDLED)
 endif()

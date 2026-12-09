@@ -46,6 +46,15 @@
       "displayName": "CI (Release, warnings as errors)",
       "inherits": "release",
       "cacheVariables": { "STDLINALG_WARNINGS_AS_ERRORS": "ON" }
+    },
+    {
+      "name": "ci-cxx20",
+      "displayName": "CI (C++20, Kokkos mdspan, warnings as errors, ASan/UBSan)",
+      "inherits": "ci-sanitize",
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "20",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -54,7 +63,8 @@
     { "name": "release", "configurePreset": "release" },
     { "name": "ci", "configurePreset": "ci" },
     { "name": "ci-sanitize", "configurePreset": "ci-sanitize" },
-    { "name": "ci-release", "configurePreset": "ci-release" }
+    { "name": "ci-release", "configurePreset": "ci-release" },
+    { "name": "ci-cxx20", "configurePreset": "ci-cxx20" }
   ],
   "testPresets": [
     {
@@ -68,7 +78,8 @@
     { "name": "release", "inherits": "base", "configurePreset": "release" },
     { "name": "ci", "inherits": "base", "configurePreset": "ci" },
     { "name": "ci-sanitize", "inherits": "base", "configurePreset": "ci-sanitize" },
-    { "name": "ci-release", "inherits": "base", "configurePreset": "ci-release" }
+    { "name": "ci-release", "inherits": "base", "configurePreset": "ci-release" },
+    { "name": "ci-cxx20", "inherits": "base", "configurePreset": "ci-cxx20" }
   ],
   "workflowPresets": [
     {
