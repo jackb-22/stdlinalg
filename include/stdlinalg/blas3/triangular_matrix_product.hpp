@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/structured.hpp>
@@ -189,6 +190,61 @@ void triangular_matrix_right_product(InMat A, Triangle, DiagonalStorage, InOutMa
       C[i, j] = s;
     }
   }
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_matrix InMat2, detail::out_matrix OutMat>
+void triangular_matrix_product(ExecutionPolicy&& exec, InMat1 A, Triangle t, DiagonalStorage d,
+                               InMat2 B, OutMat C) {
+  (void)exec;
+  stdlinalg::triangular_matrix_product(A, t, d, B, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::triangle Triangle,
+          detail::diagonal_storage DiagonalStorage, detail::out_matrix OutMat>
+void triangular_matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, Triangle t,
+                               DiagonalStorage d, OutMat C) {
+  (void)exec;
+  stdlinalg::triangular_matrix_product(A, B, t, d, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_matrix InMat2, detail::in_matrix InMat3, detail::out_matrix OutMat>
+void triangular_matrix_product(ExecutionPolicy&& exec, InMat1 A, Triangle t, DiagonalStorage d,
+                               InMat2 B, InMat3 E, OutMat C) {
+  (void)exec;
+  stdlinalg::triangular_matrix_product(A, t, d, B, E, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::triangle Triangle,
+          detail::diagonal_storage DiagonalStorage, detail::in_matrix InMat3,
+          detail::out_matrix OutMat>
+void triangular_matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, Triangle t,
+                               DiagonalStorage d, InMat3 E, OutMat C) {
+  (void)exec;
+  stdlinalg::triangular_matrix_product(A, B, t, d, E, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_matrix InOutMat>
+void triangular_matrix_left_product(ExecutionPolicy&& exec, InMat A, Triangle t, DiagonalStorage d,
+                                    InOutMat C) {
+  (void)exec;
+  stdlinalg::triangular_matrix_left_product(A, t, d, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_matrix InOutMat>
+void triangular_matrix_right_product(ExecutionPolicy&& exec, InMat A, Triangle t, DiagonalStorage d,
+                                     InOutMat C) {
+  (void)exec;
+  stdlinalg::triangular_matrix_right_product(A, t, d, C);
 }
 
 }  // namespace stdlinalg

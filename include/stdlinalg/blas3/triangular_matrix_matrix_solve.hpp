@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdlinalg/blas2/triangular_matrix_vector_solve.hpp>
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/triangular.hpp>
@@ -132,6 +133,82 @@ template <detail::in_matrix InMat, detail::triangle Triangle,
           detail::diagonal_storage DiagonalStorage, detail::inout_matrix InOutMat>
 void triangular_matrix_matrix_right_solve(InMat A, Triangle t, DiagonalStorage d, InOutMat B) {
   stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, std::divides<void>{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_matrix InMat2, detail::out_matrix OutMat, class BinaryDivideOp>
+void triangular_matrix_matrix_left_solve(ExecutionPolicy&& exec, InMat1 A, Triangle t,
+                                         DiagonalStorage d, InMat2 B, OutMat X,
+                                         BinaryDivideOp divide) {
+  (void)exec;
+  stdlinalg::triangular_matrix_matrix_left_solve(A, t, d, B, X, divide);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_matrix InMat2, detail::out_matrix OutMat>
+void triangular_matrix_matrix_left_solve(ExecutionPolicy&& exec, InMat1 A, Triangle t,
+                                         DiagonalStorage d, InMat2 B, OutMat X) {
+  stdlinalg::triangular_matrix_matrix_left_solve(std::forward<ExecutionPolicy>(exec), A, t, d, B, X,
+                                                 std::divides<void>{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_matrix InMat2, detail::out_matrix OutMat, class BinaryDivideOp>
+void triangular_matrix_matrix_right_solve(ExecutionPolicy&& exec, InMat1 A, Triangle t,
+                                          DiagonalStorage d, InMat2 B, OutMat X,
+                                          BinaryDivideOp divide) {
+  (void)exec;
+  stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, X, divide);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::in_matrix InMat2, detail::out_matrix OutMat>
+void triangular_matrix_matrix_right_solve(ExecutionPolicy&& exec, InMat1 A, Triangle t,
+                                          DiagonalStorage d, InMat2 B, OutMat X) {
+  stdlinalg::triangular_matrix_matrix_right_solve(std::forward<ExecutionPolicy>(exec), A, t, d, B,
+                                                  X, std::divides<void>{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_matrix InOutMat, class BinaryDivideOp>
+  requires(!detail::is_mdspan<BinaryDivideOp>)
+void triangular_matrix_matrix_left_solve(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                         DiagonalStorage d, InOutMat B, BinaryDivideOp divide) {
+  (void)exec;
+  stdlinalg::triangular_matrix_matrix_left_solve(A, t, d, B, divide);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_matrix InOutMat>
+void triangular_matrix_matrix_left_solve(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                         DiagonalStorage d, InOutMat B) {
+  stdlinalg::triangular_matrix_matrix_left_solve(std::forward<ExecutionPolicy>(exec), A, t, d, B,
+                                                 std::divides<void>{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_matrix InOutMat, class BinaryDivideOp>
+  requires(!detail::is_mdspan<BinaryDivideOp>)
+void triangular_matrix_matrix_right_solve(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                          DiagonalStorage d, InOutMat B, BinaryDivideOp divide) {
+  (void)exec;
+  stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, divide);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::triangle Triangle, detail::diagonal_storage DiagonalStorage,
+          detail::inout_matrix InOutMat>
+void triangular_matrix_matrix_right_solve(ExecutionPolicy&& exec, InMat A, Triangle t,
+                                          DiagonalStorage d, InOutMat B) {
+  stdlinalg::triangular_matrix_matrix_right_solve(std::forward<ExecutionPolicy>(exec), A, t, d, B,
+                                                  std::divides<void>{});
 }
 
 }  // namespace stdlinalg
