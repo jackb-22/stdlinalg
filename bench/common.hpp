@@ -1,8 +1,9 @@
 #pragma once
 
+#include <stdlinalg/detail/mdspan.hpp>
+
 #include <benchmark/benchmark.h>
 #include <cstddef>
-#include <mdspan>
 #include <random>
 #include <vector>
 
@@ -29,10 +30,12 @@ inline std::vector<double> random_vector(std::size_t n, unsigned seed = 1) {
 template <class Layout>
 auto triangular(std::vector<double>& a, std::size_t n) {
   a = random_vector(n * n);
-  std::mdspan<double, std::dextents<std::size_t, 2>, Layout> A(a.data(), n, n);
+  stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<std::size_t, 2>, Layout>
+      A(a.data(), n, n);
   for (std::size_t i = 0; i < n; i++) {
     for (std::size_t j = 0; j < n; j++) {
-      A[i, j] = i == j ? A[i, j] + 2 : A[i, j] / double(n);
+      stdlinalg::detail::at(A, i, j) =
+          i == j ? stdlinalg::detail::at(A, i, j) + 2 : stdlinalg::detail::at(A, i, j) / double(n);
     }
   }
   return A;

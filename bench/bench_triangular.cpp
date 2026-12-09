@@ -1,18 +1,19 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <limits>
-#include <mdspan>
 #include <vector>
 
 #include "common.hpp"
 
 using stdlinalg::explicit_diagonal;
 using stdlinalg::lower_triangle;
-using V = std::mdspan<double, std::dextents<std::size_t, 1>>;
+using V = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<std::size_t, 1>>;
 template <class Layout>
-using M = std::mdspan<double, std::dextents<std::size_t, 2>, Layout>;
+using M = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<std::size_t, 2>,
+                                         Layout>;
 
 template <class Layout>
 void trmv(benchmark::State& s) {
@@ -46,13 +47,14 @@ void trsv(benchmark::State& s) {
 // triangular_matrix_vector_product, add, vector_two_norm and vector_idx_abs_max
 template <class A, class Triangle, class X>
 double residual(A a, Triangle t, X x, X b) {
-  using W = std::mdspan<long double, std::dextents<std::size_t, 1>>;
+  using W =
+      stdlinalg::detail::mds::mdspan<long double, stdlinalg::detail::mds::dextents<std::size_t, 1>>;
   std::size_t n = x.extent(0), m = x.extent(1);
   std::vector<long double> xk(n), bk(n), r(n), worst(m);
   for (std::size_t k = 0; k < m; k++) {
     for (std::size_t i = 0; i < n; i++) {
-      xk[i] = x[i, k];
-      bk[i] = -b[i, k];
+      xk[i] = stdlinalg::detail::at(x, i, k);
+      bk[i] = -stdlinalg::detail::at(b, i, k);
     }
     stdlinalg::triangular_matrix_vector_product(a, t, explicit_diagonal, W(xk.data(), n),
                                                 W(r.data(), n));
@@ -60,7 +62,7 @@ double residual(A a, Triangle t, X x, X b) {
     worst[k] =
         stdlinalg::vector_two_norm(W(r.data(), n)) / stdlinalg::vector_two_norm(W(bk.data(), n));
   }
-  return double(worst[stdlinalg::vector_idx_abs_max(W(worst.data(), m))]) /
+  return double(stdlinalg::detail::at(worst, stdlinalg::vector_idx_abs_max(W(worst.data(), m)))) /
          std::numeric_limits<double>::epsilon();
 }
 
@@ -89,14 +91,14 @@ void trsm(benchmark::State& s) {
   }
 }
 
-BENCHMARK(trmv<std::layout_left>)->Apply(quadratic);
-BENCHMARK(trmv<std::layout_right>)->Apply(quadratic);
-BENCHMARK(trsv<std::layout_left>)->Apply(quadratic);
-BENCHMARK(trsv<std::layout_right>)->Apply(quadratic);
-BENCHMARK(trsm<false, std::layout_left>)->Apply(cubic);
-BENCHMARK(trsm<false, std::layout_right>)->Apply(cubic);
-BENCHMARK(trsm<true, std::layout_left>)->Apply(cubic);
-BENCHMARK(trsm<true, std::layout_right>)->Apply(cubic);
+BENCHMARK(trmv<stdlinalg::detail::mds::layout_left>)->Apply(quadratic);
+BENCHMARK(trmv<stdlinalg::detail::mds::layout_right>)->Apply(quadratic);
+BENCHMARK(trsv<stdlinalg::detail::mds::layout_left>)->Apply(quadratic);
+BENCHMARK(trsv<stdlinalg::detail::mds::layout_right>)->Apply(quadratic);
+BENCHMARK(trsm<false, stdlinalg::detail::mds::layout_left>)->Apply(cubic);
+BENCHMARK(trsm<false, stdlinalg::detail::mds::layout_right>)->Apply(cubic);
+BENCHMARK(trsm<true, stdlinalg::detail::mds::layout_left>)->Apply(cubic);
+BENCHMARK(trsm<true, stdlinalg::detail::mds::layout_right>)->Apply(cubic);
 
 #ifdef STDLINALG_BENCH_CBLAS
 template <int Op>
@@ -104,7 +106,7 @@ void cblas(benchmark::State& s) {
   auto n = std::size_t(s.range(0));
   int N = int(n);
   std::vector<double> a, b = random_vector(Op == 2 ? n * n : n, 2), x(b.size());
-  auto A = triangular<std::layout_left>(a, n);
+  auto A = triangular<stdlinalg::detail::mds::layout_left>(a, n);
   for (auto _ : s) {
     std::ranges::copy(b, x.begin());
     if constexpr (Op == 0) {

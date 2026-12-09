@@ -1,14 +1,15 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <mdspan>
 
 #include "common.hpp"
 
-using V = std::mdspan<double, std::dextents<std::size_t, 1>>;
-using M = std::mdspan<double, std::dextents<std::size_t, 2>, std::layout_left>;
+using V = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<std::size_t, 1>>;
+using M = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<std::size_t, 2>,
+                                         stdlinalg::detail::mds::layout_left>;
 
 template <class F>
 void blas1(benchmark::State& s, F f, int vectors) {
@@ -89,7 +90,8 @@ BENCHMARK_CAPTURE(matrix_add, column_major, [](M x, M y, M z) {
 BENCHMARK_CAPTURE(matrix_add, column_major_row_loop, [](M x, M y, M z) {
   for (std::size_t i = 0; i < z.extent(0); i++) {
     for (std::size_t j = 0; j < z.extent(1); j++) {
-      z[i, j] = x[i, j] + y[i, j];
+      stdlinalg::detail::at(z, i, j) =
+          stdlinalg::detail::at(x, i, j) + stdlinalg::detail::at(y, i, j);
     }
   }
 })->Apply(quadratic);

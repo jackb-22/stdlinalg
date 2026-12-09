@@ -2,6 +2,7 @@
   "version": 6,
   "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
   "configurePresets": [
+    { "name": "ci-cxx20", "inherits": "ci-sanitize", "cacheVariables": { "CMAKE_CXX_STANDARD": "20", "CMAKE_CXX_STANDARD_REQUIRED": "ON" } },
     {
       "name": "base",
       "hidden": true,
@@ -55,6 +56,7 @@
     }
   ],
   "buildPresets": [
+    { "name": "ci-cxx20", "configurePreset": "ci-cxx20" },
     { "name": "dev", "configurePreset": "dev" },
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
@@ -64,6 +66,7 @@
     { "name": "bench", "configurePreset": "bench" }
   ],
   "testPresets": [
+    { "name": "ci-cxx20", "inherits": "base", "configurePreset": "ci-cxx20" },
     {
       "name": "base",
       "hidden": true,

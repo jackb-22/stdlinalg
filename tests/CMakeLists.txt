@@ -12,6 +12,11 @@ FetchContent_MakeAvailable(googletest)
 
 file(GLOB_RECURSE STDLINALG_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.cpp")
 
+if(NOT STDLINALG_HAS_STD_MDSPAN)
+  # The remaining test sources are ported separately in #73.
+  list(FILTER STDLINALG_TEST_SOURCES INCLUDE REGEX "/test_smoke\\.cpp$")
+endif()
+
 foreach(source IN LISTS STDLINALG_TEST_SOURCES)
   get_filename_component(name "${source}" NAME_WE)
   add_executable(${name} "${source}")
