@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
@@ -37,23 +38,23 @@ void xxmm(InMat1 A, InMat2 B, Triangle, OutMat C, E... e) {
 
   auto cell = [&](I i, I j) {
     typename OutMat::value_type acc{};
-    ((acc = e[i, j]), ...);
+    ((acc = detail::at(e, i, j)), ...);
     for (K k = 0; k < inner; k++) {
       if constexpr (Right) {
         if (std::cmp_equal(k, j)) {
-          acc += A[i, k] * diag_at<S>(B, k);
+          acc += detail::at(A, i, k) * diag_at<S>(B, k);
         } else {
-          acc += A[i, k] * offdiag_at<S, Triangle>(B, k, j);
+          acc += detail::at(A, i, k) * offdiag_at<S, Triangle>(B, k, j);
         }
       } else {
         if (std::cmp_equal(i, k)) {
-          acc += diag_at<S>(A, i) * B[k, j];
+          acc += diag_at<S>(A, i) * detail::at(B, k, j);
         } else {
-          acc += offdiag_at<S, Triangle>(A, i, k) * B[k, j];
+          acc += offdiag_at<S, Triangle>(A, i, k) * detail::at(B, k, j);
         }
       }
     }
-    C[i, j] = acc;
+    detail::at(C, i, j) = acc;
   };
 
   if constexpr (column_oriented<typename OutMat::layout_type>) {

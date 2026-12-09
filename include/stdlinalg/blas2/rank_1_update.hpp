@@ -4,6 +4,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 
 #include <utility>
@@ -26,9 +27,9 @@ void rank1(InVec1 x, InVec2 y, OutMat A, E... e) {
       typename InVec2::value_type yj = y[j];
       for (I i = 0; i < m; i++) {
         if constexpr (sizeof...(E) == 0) {
-          A[i, j] = x[i] * yj;
+          detail::at(A, i, j) = x[i] * yj;
         } else {
-          ((A[i, j] = e[i, j] + x[i] * yj), ...);
+          ((detail::at(A, i, j) = detail::at(e, i, j) + x[i] * yj), ...);
         }
       }
     }
@@ -37,9 +38,9 @@ void rank1(InVec1 x, InVec2 y, OutMat A, E... e) {
       typename InVec1::value_type xi = x[i];
       for (I j = 0; j < n; j++) {
         if constexpr (sizeof...(E) == 0) {
-          A[i, j] = xi * y[j];
+          detail::at(A, i, j) = xi * y[j];
         } else {
-          ((A[i, j] = e[i, j] + xi * y[j]), ...);
+          ((detail::at(A, i, j) = detail::at(e, i, j) + xi * y[j]), ...);
         }
       }
     }

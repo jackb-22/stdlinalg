@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
@@ -39,7 +40,7 @@ void trmm_out(InMat1 A, InMat2 B, Triangle, DiagonalStorage, OutMat C, E... e) {
 
   auto cell = [&](I i, I j) {
     typename OutMat::value_type acc{};
-    ((acc = e[i, j]), ...);
+    ((acc = detail::at(e, i, j)), ...);
     if constexpr (Right) {
       K kj = static_cast<K>(j);
       K kb = B.extent(0);
@@ -48,12 +49,12 @@ void trmm_out(InMat1 A, InMat2 B, Triangle, DiagonalStorage, OutMat C, E... e) {
       for (K k = lo; k < hi; k++) {
         if (k == kj) {
           if constexpr (unit) {
-            acc += A[i, k];
+            acc += detail::at(A, i, k);
           } else {
-            acc += A[i, k] * B[k, j];
+            acc += detail::at(A, i, k) * detail::at(B, k, j);
           }
         } else {
-          acc += A[i, k] * B[k, j];
+          acc += detail::at(A, i, k) * detail::at(B, k, j);
         }
       }
     } else {
@@ -64,16 +65,16 @@ void trmm_out(InMat1 A, InMat2 B, Triangle, DiagonalStorage, OutMat C, E... e) {
       for (K k = lo; k < hi; k++) {
         if (k == ki) {
           if constexpr (unit) {
-            acc += B[k, j];
+            acc += detail::at(B, k, j);
           } else {
-            acc += A[i, k] * B[k, j];
+            acc += detail::at(A, i, k) * detail::at(B, k, j);
           }
         } else {
-          acc += A[i, k] * B[k, j];
+          acc += detail::at(A, i, k) * detail::at(B, k, j);
         }
       }
     }
-    C[i, j] = acc;
+    detail::at(C, i, j) = acc;
   };
 
   if constexpr (column_oriented<typename OutMat::layout_type>) {
@@ -143,17 +144,17 @@ void triangular_matrix_left_product(InMat A, Triangle, DiagonalStorage, InOutMat
       IC i = lower ? IC(n - 1 - step) : step;
       typename InOutMat::value_type s = [&] {
         if constexpr (unit) {
-          return C[i, j];
+          return detail::at(C, i, j);
         } else {
-          return A[i, i] * C[i, j];
+          return detail::at(A, i, i) * detail::at(C, i, j);
         }
       }();
       IC lo = lower ? IC(0) : IC(i + 1);
       IC hi = lower ? i : n;
       for (IC k = lo; k < hi; k++) {
-        s += A[i, k] * C[k, j];
+        s += detail::at(A, i, k) * detail::at(C, k, j);
       }
-      C[i, j] = s;
+      detail::at(C, i, j) = s;
     }
   }
 }
@@ -177,17 +178,17 @@ void triangular_matrix_right_product(InMat A, Triangle, DiagonalStorage, InOutMa
       IC j = upper ? IC(n - 1 - step) : step;
       typename InOutMat::value_type s = [&] {
         if constexpr (unit) {
-          return C[i, j];
+          return detail::at(C, i, j);
         } else {
-          return C[i, j] * A[j, j];
+          return detail::at(C, i, j) * detail::at(A, j, j);
         }
       }();
       IC lo = upper ? IC(0) : IC(j + 1);
       IC hi = upper ? j : n;
       for (IC k = lo; k < hi; k++) {
-        s += C[i, k] * A[k, j];
+        s += detail::at(C, i, k) * detail::at(A, k, j);
       }
-      C[i, j] = s;
+      detail::at(C, i, j) = s;
     }
   }
 }

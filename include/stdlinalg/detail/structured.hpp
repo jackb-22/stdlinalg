@@ -1,9 +1,9 @@
 #pragma once
 
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/tags.hpp>
 
-#include <mdspan>
 #include <type_traits>
 
 namespace stdlinalg::detail {
@@ -18,7 +18,7 @@ constexpr bool in_triangle(I i, I j) noexcept {
 }
 
 template <class Layout>
-constexpr bool column_oriented = std::is_same_v<Layout, std::layout_left>;
+constexpr bool column_oriented = std::is_same_v<Layout, mds::layout_left>;
 
 template <class T>
 constexpr bool column_oriented<layout_blas_packed<T, column_major_t>> = true;
@@ -29,12 +29,12 @@ enum class structure { symmetric, hermitian };
 template <structure S, class Triangle, class M, class I>
 constexpr typename M::value_type offdiag_at(const M& m, I i, I j) {
   if (in_triangle<Triangle>(i, j)) {
-    return m[i, j];
+    return at(m, i, j);
   }
   if constexpr (S == structure::hermitian) {
-    return conj_if_needed(m[j, i]);
+    return conj_if_needed(at(m, j, i));
   } else {
-    return m[j, i];
+    return at(m, j, i);
   }
 }
 
@@ -42,18 +42,18 @@ constexpr typename M::value_type offdiag_at(const M& m, I i, I j) {
 template <structure S, class M, class I>
 constexpr decltype(auto) diag_at(const M& m, I i) {
   if constexpr (S == structure::hermitian) {
-    return real_if_needed(m[i, i]);
+    return real_if_needed(at(m, i, i));
   } else {
-    return typename M::value_type(m[i, i]);
+    return typename M::value_type(at(m, i, i));
   }
 }
 
 template <class Out, class I, class V>
 constexpr void store_herm_diag(const Out& A, I i, const V& v) {
   if constexpr (std::is_assignable_v<typename Out::reference, decltype(real_if_needed(v))>) {
-    A[i, i] = real_if_needed(v);
+    at(A, i, i) = real_if_needed(v);
   } else {
-    A[i, i] = v;
+    at(A, i, i) = v;
   }
 }
 

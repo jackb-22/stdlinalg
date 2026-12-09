@@ -2,11 +2,11 @@
 
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/precision.hpp>
 #include <stdlinalg/detail/sum_of_squares.hpp>
 #include <stdlinalg/transposed.hpp>
 
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -25,7 +25,7 @@ Scalar matrix_frob_norm(InMat A, Scalar init) {
                                                std::declval<Abs>() * std::declval<Abs>()),
                                       Scalar>);
 
-  if constexpr (std::is_same_v<typename InMat::layout_type, std::layout_left>) {
+  if constexpr (std::is_same_v<typename InMat::layout_type, detail::mds::layout_left>) {
     return stdlinalg::matrix_frob_norm(stdlinalg::transposed(A),
                                        init);  // walk column-major storage contiguously
   } else {
@@ -35,8 +35,8 @@ Scalar matrix_frob_norm(InMat A, Scalar init) {
     using I = typename InMat::index_type;
     for (I i = 0; i < A.extent(0); i++) {
       for (I j = 0; j < A.extent(1); j++) {
-        s.add(R(detail::abs_if_needed(detail::real_if_needed(A[i, j]))));
-        s.add(R(detail::abs_if_needed(detail::imag_if_needed(A[i, j]))));
+        s.add(R(detail::abs_if_needed(detail::real_if_needed(detail::at(A, i, j)))));
+        s.add(R(detail::abs_if_needed(detail::imag_if_needed(detail::at(A, i, j)))));
       }
     }
     return Scalar(s.root());

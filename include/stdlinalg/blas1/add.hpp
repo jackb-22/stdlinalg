@@ -3,9 +3,9 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/transposed.hpp>
 
-#include <mdspan>
 #include <type_traits>
 
 namespace stdlinalg {
@@ -21,12 +21,12 @@ void add(InObj1 x, InObj2 y, OutObj z) {
     for (I i = 0; i < z.extent(0); i++) {
       z[i] = x[i] + y[i];
     }
-  } else if constexpr (std::is_same_v<typename OutObj::layout_type, std::layout_left>) {
+  } else if constexpr (std::is_same_v<typename OutObj::layout_type, detail::mds::layout_left>) {
     stdlinalg::add(stdlinalg::transposed(x), stdlinalg::transposed(y), stdlinalg::transposed(z));
   } else {
     for (I i = 0; i < z.extent(0); i++) {
       for (I j = 0; j < z.extent(1); j++) {
-        z[i, j] = x[i, j] + y[i, j];
+        detail::at(z, i, j) = detail::at(x, i, j) + detail::at(y, i, j);
       }
     }
   }

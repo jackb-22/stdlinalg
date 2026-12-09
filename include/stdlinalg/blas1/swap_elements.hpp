@@ -3,10 +3,10 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/transposed.hpp>
 
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -30,15 +30,15 @@ void swap_elements(InOutObj1 x, InOutObj2 y) {
       x[i] = static_cast<T1>(y[i]);
       y[i] = static_cast<T2>(t);
     }
-  } else if constexpr (std::is_same_v<typename InOutObj1::layout_type, std::layout_left> &&
-                       std::is_same_v<typename InOutObj2::layout_type, std::layout_left>) {
+  } else if constexpr (std::is_same_v<typename InOutObj1::layout_type, detail::mds::layout_left> &&
+                       std::is_same_v<typename InOutObj2::layout_type, detail::mds::layout_left>) {
     stdlinalg::swap_elements(stdlinalg::transposed(x), stdlinalg::transposed(y));
   } else {
     for (I i = 0; i < x.extent(0); i++) {
       for (I j = 0; j < x.extent(1); j++) {
-        T1 t = x[i, j];
-        x[i, j] = static_cast<T1>(y[i, j]);
-        y[i, j] = static_cast<T2>(t);
+        T1 t = detail::at(x, i, j);
+        detail::at(x, i, j) = static_cast<T1>(detail::at(y, i, j));
+        detail::at(y, i, j) = static_cast<T2>(t);
       }
     }
   }

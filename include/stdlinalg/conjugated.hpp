@@ -2,9 +2,9 @@
 
 #include <stdlinalg/detail/accessor_policy.hpp>
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -75,17 +75,17 @@ constexpr bool has_conj = requires { conj(std::declval<T>()); };
 // Read-only view of a whose elements are the complex conjugates of a's. Conjugating a conjugated
 // view unwraps it, and a view whose elements have no conj is returned unchanged.
 template <class ElementType, class Extents, class Layout, class Accessor>
-constexpr auto conjugated(std::mdspan<ElementType, Extents, Layout, Accessor> a) {
+constexpr auto conjugated(detail::mds::mdspan<ElementType, Extents, Layout, Accessor> a) {
   using T = std::remove_cvref_t<ElementType>;
   if constexpr (detail::is_conjugated_accessor<Accessor>) {
     using A = std::remove_cvref_t<decltype(a.accessor().nested_accessor())>;
-    using MD = std::mdspan<typename A::element_type, Extents, Layout, A>;
+    using MD = detail::mds::mdspan<typename A::element_type, Extents, Layout, A>;
     return MD(a.data_handle(), a.mapping(), a.accessor().nested_accessor());
   } else if constexpr (std::is_arithmetic_v<T> || !detail::has_conj_impl::has_conj<T>) {
     return a;
   } else {
     using A = conjugated_accessor<Accessor>;
-    using MD = std::mdspan<typename A::element_type, Extents, Layout, A>;
+    using MD = detail::mds::mdspan<typename A::element_type, Extents, Layout, A>;
     return MD(a.data_handle(), a.mapping(), conjugated_accessor(a.accessor()));
   }
 }

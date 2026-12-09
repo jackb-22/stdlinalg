@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
 #include <type_traits>
@@ -24,13 +25,13 @@ void hemv(InMat A, Triangle, InVec x, OutVec z, Y... y) {
   for (I i = 0; i < A.extent(0); i++) {
     typename OutVec::value_type s{};
     ((s = y[i]), ...);
-    s += real_if_needed(A[i, i]) * x[i];
+    s += real_if_needed(detail::at(A, i, i)) * x[i];
     for (I j = 0; j < A.extent(1); j++) {
       if (j != i) {
         if (lower == (j < i)) {
-          s += A[i, j] * x[j];
+          s += detail::at(A, i, j) * x[j];
         } else {
-          s += conj_if_needed(A[j, i]) * x[j];
+          s += conj_if_needed(detail::at(A, j, i)) * x[j];
         }
       }
     }

@@ -2,11 +2,11 @@
 
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/tags.hpp>
 
 #include <cstddef>
 #include <limits>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -52,8 +52,8 @@ class layout_blas_packed {
                   std::is_same_v<StorageOrder, row_major_t>);
     static_assert(detail::is_extents<Extents>);
     static_assert(Extents::rank() == 2);
-    static_assert(Extents::static_extent(0) == std::dynamic_extent ||
-                  Extents::static_extent(1) == std::dynamic_extent ||
+    static_assert(Extents::static_extent(0) == detail::mds::dynamic_extent ||
+                  Extents::static_extent(1) == detail::mds::dynamic_extent ||
                   Extents::static_extent(0) == Extents::static_extent(1));
     static_assert(Extents::rank_dynamic() != 0 ||
                   detail::packed_size_representable<typename Extents::index_type>(
@@ -119,9 +119,9 @@ class layout_blas_packed {
     }
 
     static constexpr bool is_always_unique() noexcept {
-      return (extents_type::static_extent(0) != std::dynamic_extent &&
+      return (extents_type::static_extent(0) != detail::mds::dynamic_extent &&
               extents_type::static_extent(0) < 2) ||
-             (extents_type::static_extent(1) != std::dynamic_extent &&
+             (extents_type::static_extent(1) != detail::mds::dynamic_extent &&
               extents_type::static_extent(1) < 2);
     }
 

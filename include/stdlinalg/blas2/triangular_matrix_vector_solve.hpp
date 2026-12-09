@@ -3,10 +3,10 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
 #include <functional>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -25,20 +25,20 @@ void trsv(InMat A, Triangle, DiagonalStorage, B b, X x, BinaryDivideOp divide) {
   constexpr bool unit = std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>;
   auto term = [&](I i, I j) {
     if constexpr (Right) {
-      return x(j) * A[i, j];
+      return x(j) * detail::at(A, i, j);
     } else {
-      return A[i, j] * x(j);
+      return detail::at(A, i, j) * x(j);
     }
   };
   I n = A.extent(0);
-  if constexpr (std::is_same_v<typename InMat::layout_type, std::layout_left>) {
+  if constexpr (std::is_same_v<typename InMat::layout_type, detail::mds::layout_left>) {
     for (I i = 0; i < n; i++) {
       x(i) = b(i);
     }
     for (I k = 0; k < n; k++) {
       I j = lower ? k : I(n - 1 - k);
       if constexpr (!unit) {
-        x(j) = divide(x(j), A[j, j]);
+        x(j) = divide(x(j), detail::at(A, j, j));
       }
       for (I i = lower ? j + 1 : 0; i < (lower ? n : j); i++) {
         x(i) -= term(i, j);
@@ -54,7 +54,7 @@ void trsv(InMat A, Triangle, DiagonalStorage, B b, X x, BinaryDivideOp divide) {
       if constexpr (unit) {
         x(i) = s;
       } else {
-        x(i) = divide(s, A[i, i]);
+        x(i) = divide(s, detail::at(A, i, i));
       }
     }
   }

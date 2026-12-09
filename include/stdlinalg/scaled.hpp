@@ -1,10 +1,10 @@
 #pragma once
 
 #include <stdlinalg/detail/accessor_policy.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <concepts>
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -111,10 +111,11 @@ class scaled_accessor {
 // extents, layout and data pointer as x; only the accessor changes. Nothing is copied, so this is
 // cheap to call on any size of x. For example, add(scaled(alpha, x), y, y) is BLAS axpy.
 template <class ScalingFactor, class ElementType, class Extents, class Layout, class Accessor>
-constexpr auto scaled(ScalingFactor alpha, std::mdspan<ElementType, Extents, Layout, Accessor> x) {
+constexpr auto scaled(ScalingFactor alpha,
+                      detail::mds::mdspan<ElementType, Extents, Layout, Accessor> x) {
   using SA = scaled_accessor<ScalingFactor, Accessor>;
-  return std::mdspan<typename SA::element_type, Extents, Layout, SA>(x.data_handle(), x.mapping(),
-                                                                     SA(alpha, x.accessor()));
+  return detail::mds::mdspan<typename SA::element_type, Extents, Layout, SA>(
+      x.data_handle(), x.mapping(), SA(alpha, x.accessor()));
 }
 
 }  // namespace stdlinalg

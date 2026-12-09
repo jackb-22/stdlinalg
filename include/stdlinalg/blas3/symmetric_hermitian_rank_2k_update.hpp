@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 #include <stdlinalg/transposed.hpp>
@@ -43,9 +44,11 @@ void sym_her_rank2k(InMat1 A, InMat2 B, OutMat C, Triangle, E... e) {
     ProdT acc{};
     for (KA k = 0; k < k_dim; k++) {
       if constexpr (S == structure::hermitian) {
-        acc += A[i, k] * conj_if_needed(B[j, k]) + B[i, k] * conj_if_needed(A[j, k]);
+        acc += detail::at(A, i, k) * conj_if_needed(detail::at(B, j, k)) +
+               detail::at(B, i, k) * conj_if_needed(detail::at(A, j, k));
       } else {
-        acc += A[i, k] * B[j, k] + B[i, k] * A[j, k];
+        acc +=
+            detail::at(A, i, k) * detail::at(B, j, k) + detail::at(B, i, k) * detail::at(A, j, k);
       }
     }
     if constexpr (S == structure::hermitian) {
@@ -54,7 +57,7 @@ void sym_her_rank2k(InMat1 A, InMat2 B, OutMat C, Triangle, E... e) {
           if constexpr (sizeof...(E) == 0) {
             return acc;
           } else {
-            return (..., (real_if_needed(e[i, i]) + acc));
+            return (..., (real_if_needed(detail::at(e, i, i)) + acc));
           }
         }();
         store_herm_diag(C, i, val);
@@ -62,9 +65,9 @@ void sym_her_rank2k(InMat1 A, InMat2 B, OutMat C, Triangle, E... e) {
       }
     }
     if constexpr (sizeof...(E) == 0) {
-      C[i, j] = acc;
+      detail::at(C, i, j) = acc;
     } else {
-      ((C[i, j] = e[i, j] + acc), ...);
+      ((detail::at(C, i, j) = detail::at(e, i, j) + acc), ...);
     }
   };
 

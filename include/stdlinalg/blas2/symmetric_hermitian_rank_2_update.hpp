@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
@@ -39,22 +40,22 @@ void sym_her_rank2(InVec1 x, InVec2 y, OutMat A, Triangle, E... e) {
           if constexpr (sizeof...(E) == 0) {
             return sum_terms;
           } else {
-            return (..., (real_if_needed(e[i, i]) + sum_terms));
+            return (..., (real_if_needed(detail::at(e, i, i)) + sum_terms));
           }
         }();
         store_herm_diag(A, i, val);
       } else {
         if constexpr (sizeof...(E) == 0) {
-          A[i, i] = sum_terms;
+          detail::at(A, i, i) = sum_terms;
         } else {
-          ((A[i, i] = e[i, i] + sum_terms), ...);
+          ((detail::at(A, i, i) = detail::at(e, i, i) + sum_terms), ...);
         }
       }
     } else {
       if constexpr (sizeof...(E) == 0) {
-        A[i, j] = sum_terms;
+        detail::at(A, i, j) = sum_terms;
       } else {
-        ((A[i, j] = e[i, j] + sum_terms), ...);
+        ((detail::at(A, i, j) = detail::at(e, i, j) + sum_terms), ...);
       }
     }
   };
