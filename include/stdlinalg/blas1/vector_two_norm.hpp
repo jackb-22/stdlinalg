@@ -9,16 +9,6 @@
 
 namespace stdlinalg {
 
-namespace detail {
-
-template <class T>
-constexpr bool floating_or_complex = std::is_floating_point_v<T>;
-
-template <class T>
-constexpr bool floating_or_complex<std::complex<T>> = true;
-
-}  // namespace detail
-
 // [linalg.algs.blas1.nrm2]
 template <detail::in_vector InVec, detail::scalar Scalar>
 Scalar vector_two_norm(InVec v, Scalar init) {
