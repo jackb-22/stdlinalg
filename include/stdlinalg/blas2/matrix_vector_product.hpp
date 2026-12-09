@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 
@@ -59,6 +60,20 @@ void matrix_vector_product(InMat A, InVec1 x, InVec2 y, OutVec z) {
   static_assert(detail::possibly_addable<InVec2, InVec2, OutVec>());
   STDLINALG_PRECONDITION(detail::multipliable(A, x, y) && detail::addable(y, y, z));
   detail::gemv(A, x, z, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::in_vector InVec, detail::out_vector OutVec>
+void matrix_vector_product(ExecutionPolicy&& exec, InMat A, InVec x, OutVec y) {
+  (void)exec;
+  stdlinalg::matrix_vector_product(A, x, y);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat,
+          detail::in_vector InVec1, detail::in_vector InVec2, detail::out_vector OutVec>
+void matrix_vector_product(ExecutionPolicy&& exec, InMat A, InVec1 x, InVec2 y, OutVec z) {
+  (void)exec;
+  stdlinalg::matrix_vector_product(A, x, y, z);
 }
 
 }  // namespace stdlinalg

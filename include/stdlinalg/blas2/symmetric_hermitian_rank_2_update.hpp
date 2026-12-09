@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/structured.hpp>
@@ -103,6 +104,42 @@ template <detail::in_vector InVec1, detail::in_vector InVec2, detail::in_matrix 
           detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
 void hermitian_matrix_rank_2_update(InVec1 x, InVec2 y, InMat E, OutMat A, Triangle t) {
   detail::sym_her_rank2<detail::structure::hermitian>(x, y, A, t, E);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
+void symmetric_matrix_rank_2_update(ExecutionPolicy&& exec, InVec1 x, InVec2 y, OutMat A,
+                                    Triangle t) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_rank_2_update(x, y, A, t);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2, detail::in_matrix InMat,
+          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+void symmetric_matrix_rank_2_update(ExecutionPolicy&& exec, InVec1 x, InVec2 y, InMat E, OutMat A,
+                                    Triangle t) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_rank_2_update(x, y, E, A, t);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
+void hermitian_matrix_rank_2_update(ExecutionPolicy&& exec, InVec1 x, InVec2 y, OutMat A,
+                                    Triangle t) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_rank_2_update(x, y, A, t);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2, detail::in_matrix InMat,
+          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+void hermitian_matrix_rank_2_update(ExecutionPolicy&& exec, InVec1 x, InVec2 y, InMat E, OutMat A,
+                                    Triangle t) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_rank_2_update(x, y, E, A, t);
 }
 
 }  // namespace stdlinalg
