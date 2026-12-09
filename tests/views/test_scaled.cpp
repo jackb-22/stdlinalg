@@ -6,11 +6,11 @@
 
 #include <stdlinalg.hpp>
 #include <stdlinalg/detail/helpers.hpp>  // detail::in_vector, out_vector, accessor_policy
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <array>
 #include <complex>
 #include <cstddef>
-#include <mdspan>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -36,10 +36,10 @@ struct word {
 // check that scaled_accessor's converting constructor is explicit exactly when the nested
 // accessor's conversion is.
 template <class T>
-struct explicit_accessor : std::default_accessor<T> {
+struct explicit_accessor : stdlinalg::detail::mds::default_accessor<T> {
   using offset_policy = explicit_accessor;
   explicit_accessor() = default;
-  constexpr explicit explicit_accessor(std::default_accessor<T>) {}
+  constexpr explicit explicit_accessor(stdlinalg::detail::mds::default_accessor<T>) {}
 };
 
 // Builds a layout mapping of the given shape. For layout_left and layout_right that is just the
@@ -47,7 +47,7 @@ struct explicit_accessor : std::default_accessor<T> {
 // that ignores the mapping and reads memory contiguously would read the wrong values.
 template <class T, class Layout, class Extents>
 typename Layout::template mapping<Extents> make_mapping(Extents e) {
-  if constexpr (std::is_same_v<Layout, std::layout_stride>) {
+  if constexpr (std::is_same_v<Layout, stdlinalg::detail::mds::layout_stride>) {
     // Innermost dimension has stride 2 (every other slot); each outer stride skips one extra row.
     std::array<typename Extents::index_type, Extents::rank()> strides{};
     typename Extents::index_type s = 2;
@@ -75,26 +75,29 @@ T value_at(std::size_t k) {
 }  // namespace
 
 // Member types follow [linalg.scaled.scaledaccessor] exactly.
-using SA = scaled_accessor<double, std::default_accessor<double>>;
+using SA = scaled_accessor<double, stdlinalg::detail::mds::default_accessor<double>>;
 static_assert(std::is_same_v<SA::element_type, const double>);
 static_assert(std::is_same_v<SA::reference, double>);
 static_assert(std::is_same_v<SA::data_handle_type, double*>);
 static_assert(std::is_same_v<SA::offset_policy, SA>);
 
 // The element type is whatever ScalingFactor * element gives, made const.
+static_assert(std::is_same_v<
+              scaled_accessor<float, stdlinalg::detail::mds::default_accessor<int>>::element_type,
+              const float>);
 static_assert(
-    std::is_same_v<scaled_accessor<float, std::default_accessor<int>>::element_type, const float>);
+    std::is_same_v<
+        scaled_accessor<int, stdlinalg::detail::mds::default_accessor<double>>::reference, double>);
+static_assert(std::is_same_v<scaled_accessor<double, stdlinalg::detail::mds::default_accessor<
+                                                         std::complex<double>>>::reference,
+                             std::complex<double>>);
 static_assert(
-    std::is_same_v<scaled_accessor<int, std::default_accessor<double>>::reference, double>);
-static_assert(
-    std::is_same_v<scaled_accessor<double, std::default_accessor<std::complex<double>>>::reference,
+    std::is_same_v<scaled_accessor<std::complex<double>,
+                                   stdlinalg::detail::mds::default_accessor<double>>::reference,
                    std::complex<double>>);
-static_assert(
-    std::is_same_v<scaled_accessor<std::complex<double>, std::default_accessor<double>>::reference,
-                   std::complex<double>>);
-static_assert(
-    std::is_same_v<scaled_accessor<double, std::default_accessor<const double>>::data_handle_type,
-                   const double*>);
+static_assert(std::is_same_v<scaled_accessor<double, stdlinalg::detail::mds::default_accessor<
+                                                         const double>>::data_handle_type,
+                             const double*>);
 
 // A scaled_accessor is itself a valid accessor, so it can be the NestedAccessor of another one:
 // that is what makes scaled(a, scaled(b, x)) compile.
@@ -102,15 +105,15 @@ static_assert(stdlinalg::detail::accessor_policy<SA>);
 static_assert(std::is_nothrow_move_constructible_v<SA> && std::is_nothrow_swappable_v<SA>);
 
 // Converting constructor: constrained on is_constructible, explicit unless convertible.
-using SA_const = scaled_accessor<double, std::default_accessor<const double>>;
+using SA_const = scaled_accessor<double, stdlinalg::detail::mds::default_accessor<const double>>;
 static_assert(std::is_convertible_v<SA, SA_const>);
 static_assert(!std::is_constructible_v<SA, const SA_const&>);
 using SA_explicit = scaled_accessor<double, explicit_accessor<double>>;
 static_assert(std::is_constructible_v<SA_explicit, const SA&>);
 static_assert(!std::is_convertible_v<SA, SA_explicit>);
 // The scaling factor type must match exactly.
-static_assert(
-    !std::is_constructible_v<scaled_accessor<float, std::default_accessor<double>>, const SA&>);
+static_assert(!std::is_constructible_v<
+              scaled_accessor<float, stdlinalg::detail::mds::default_accessor<double>>, const SA&>);
 
 // The observers are noexcept and return references to the stored members.
 static_assert(noexcept(std::declval<const SA&>().scaling_factor()));
@@ -119,36 +122,46 @@ static_assert(std::is_same_v<decltype(std::declval<const SA&>().scaling_factor()
 
 // scaled returns exactly the mdspan type in [linalg.scaled.scaled], keeping extents and layout.
 template <class Alpha, class T, class Extents, class Layout>
-using scaled_t =
-    decltype(scaled(std::declval<Alpha>(), std::declval<std::mdspan<T, Extents, Layout>>()));
+using scaled_t = decltype(scaled(
+    std::declval<Alpha>(), std::declval<stdlinalg::detail::mds::mdspan<T, Extents, Layout>>()));
 
-static_assert(std::is_same_v<scaled_t<double, double, std::extents<int, 3>, std::layout_right>,
-                             std::mdspan<const double, std::extents<int, 3>, std::layout_right,
-                                         scaled_accessor<double, std::default_accessor<double>>>>);
 static_assert(
-    std::is_same_v<scaled_t<float, int, std::dextents<std::size_t, 2>, std::layout_left>,
-                   std::mdspan<const float, std::dextents<std::size_t, 2>, std::layout_left,
-                               scaled_accessor<float, std::default_accessor<int>>>>);
-static_assert(std::is_same_v<
-              scaled_t<double, double, std::extents<int, 2, 4>, std::layout_stride>::extents_type,
-              std::extents<int, 2, 4>>);
+    std::is_same_v<scaled_t<double, double, stdlinalg::detail::mds::extents<int, 3>,
+                            stdlinalg::detail::mds::layout_right>,
+                   stdlinalg::detail::mds::mdspan<
+                       const double, stdlinalg::detail::mds::extents<int, 3>,
+                       stdlinalg::detail::mds::layout_right,
+                       scaled_accessor<double, stdlinalg::detail::mds::default_accessor<double>>>>);
+static_assert(
+    std::is_same_v<scaled_t<float, int, stdlinalg::detail::mds::dextents<std::size_t, 2>,
+                            stdlinalg::detail::mds::layout_left>,
+                   stdlinalg::detail::mds::mdspan<
+                       const float, stdlinalg::detail::mds::dextents<std::size_t, 2>,
+                       stdlinalg::detail::mds::layout_left,
+                       scaled_accessor<float, stdlinalg::detail::mds::default_accessor<int>>>>);
+static_assert(std::is_same_v<scaled_t<double, double, stdlinalg::detail::mds::extents<int, 2, 4>,
+                                      stdlinalg::detail::mds::layout_stride>::extents_type,
+                             stdlinalg::detail::mds::extents<int, 2, 4>>);
 
 // The result is read-only: reading gives a plain double, and you cannot assign to that. The
 // algorithms' argument concepts therefore accept a scaled view as an input (in_vector) but
 // reject it as an output (out_vector): passing scaled(2.0, z) as the result of an algorithm
 // will not compile.
 static_assert(
-    !std::is_assignable_v<
-        scaled_t<double, double, std::dextents<int, 1>, std::layout_right>::reference, double>);
-static_assert(stdlinalg::detail::in_vector<
-              scaled_t<double, double, std::dextents<int, 1>, std::layout_right>>);
+    !std::is_assignable_v<scaled_t<double, double, stdlinalg::detail::mds::dextents<int, 1>,
+                                   stdlinalg::detail::mds::layout_right>::reference,
+                          double>);
+static_assert(
+    stdlinalg::detail::in_vector<scaled_t<double, double, stdlinalg::detail::mds::dextents<int, 1>,
+                                          stdlinalg::detail::mds::layout_right>>);
 static_assert(!stdlinalg::detail::out_vector<
-              scaled_t<double, double, std::dextents<int, 1>, std::layout_right>>);
+              scaled_t<double, double, stdlinalg::detail::mds::dextents<int, 1>,
+                       stdlinalg::detail::mds::layout_right>>);
 
 // Everything is constexpr, so a scaled view works at compile time too.
 static_assert([] {
   std::array<double, 3> d{1, 2, 3};
-  auto x = scaled(2.0, std::mdspan(d.data(), 3));
+  auto x = scaled(2.0, stdlinalg::detail::mds::mdspan(d.data(), 3));
   return x[0] + x[1] + x[2];
 }() == 12.0);
 
@@ -166,7 +179,7 @@ template <class T, class Layout, class Extents>
 void expect_scaled_vector(Extents e) {
   auto map = make_mapping<T, Layout>(e);
   std::vector<T> storage(static_cast<std::size_t>(map.required_span_size()));
-  std::mdspan<T, Extents, Layout> x(storage.data(), map);
+  stdlinalg::detail::mds::mdspan<T, Extents, Layout> x(storage.data(), map);
   for (typename Extents::index_type i = 0; i < x.extent(0); ++i) {
     x[i] = value_at<T>(static_cast<std::size_t>(i));
   }
@@ -187,11 +200,11 @@ template <class T, class Layout, class Extents>
 void expect_scaled_matrix(Extents e) {
   auto map = make_mapping<T, Layout>(e);
   std::vector<T> storage(static_cast<std::size_t>(map.required_span_size()));
-  std::mdspan<T, Extents, Layout> a(storage.data(), map);
+  stdlinalg::detail::mds::mdspan<T, Extents, Layout> a(storage.data(), map);
   std::size_t k = 0;
   for (typename Extents::index_type i = 0; i < a.extent(0); ++i) {
     for (typename Extents::index_type j = 0; j < a.extent(1); ++j) {
-      a[i, j] = value_at<T>(k++);
+      stdlinalg::detail::at(a, i, j) = value_at<T>(k++);
     }
   }
 
@@ -201,47 +214,61 @@ void expect_scaled_matrix(Extents e) {
   ASSERT_EQ(sa.extent(1), a.extent(1));
   for (typename Extents::index_type i = 0; i < a.extent(0); ++i) {
     for (typename Extents::index_type j = 0; j < a.extent(1); ++j) {
-      EXPECT_EQ((sa[i, j]), (alpha * a[i, j])) << "i = " << i << ", j = " << j;
+      EXPECT_EQ((stdlinalg::detail::at(sa, i, j)), (alpha * stdlinalg::detail::at(a, i, j)))
+          << "i = " << i << ", j = " << j;
     }
   }
 }
 
 TYPED_TEST(Scaled, VectorElementsAreAlphaTimesX) {
   using T = TypeParam;
-  expect_scaled_vector<T, std::layout_right>(std::dextents<int, 1>(5));
-  expect_scaled_vector<T, std::layout_left>(std::extents<int, 4>{});
-  expect_scaled_vector<T, std::layout_stride>(std::dextents<std::size_t, 1>(6));
+  expect_scaled_vector<T, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::dextents<int, 1>(5));
+  expect_scaled_vector<T, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::extents<int, 4>{});
+  expect_scaled_vector<T, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<std::size_t, 1>(6));
 }
 
 TYPED_TEST(Scaled, MatrixElementsAreAlphaTimesA) {
   using T = TypeParam;
-  expect_scaled_matrix<T, std::layout_right>(std::dextents<int, 2>(3, 4));
-  expect_scaled_matrix<T, std::layout_left>(std::extents<int, 2, 5>{});
-  expect_scaled_matrix<T, std::layout_stride>(std::dextents<std::size_t, 2>(4, 3));
+  expect_scaled_matrix<T, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::dextents<int, 2>(3, 4));
+  expect_scaled_matrix<T, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::extents<int, 2, 5>{});
+  expect_scaled_matrix<T, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<std::size_t, 2>(4, 3));
   // One fixed and one runtime extent in the same shape.
-  expect_scaled_matrix<T, std::layout_right>(std::extents<int, 3, std::dynamic_extent>(2));
+  expect_scaled_matrix<T, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::extents<int, 3, stdlinalg::detail::mds::dynamic_extent>(2));
 }
 
 // Scaling a view with no elements must work and read nothing (the sanitizers would catch a read).
 TYPED_TEST(Scaled, EmptyExtentsAreFine) {
   using T = TypeParam;
-  expect_scaled_vector<T, std::layout_right>(std::dextents<int, 1>(0));
-  expect_scaled_vector<T, std::layout_stride>(std::extents<int, 0>{});
-  expect_scaled_matrix<T, std::layout_left>(std::dextents<int, 2>(0, 3));
-  expect_scaled_matrix<T, std::layout_right>(std::dextents<int, 2>(3, 0));
+  expect_scaled_vector<T, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::dextents<int, 1>(0));
+  expect_scaled_vector<T, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::extents<int, 0>{});
+  expect_scaled_matrix<T, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::dextents<int, 2>(0, 3));
+  expect_scaled_matrix<T, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::dextents<int, 2>(3, 0));
 }
 
 // scaled(a, scaled(b, x)) wraps one scaled_accessor in another and reads as a * (b * x).
 TYPED_TEST(Scaled, NestedScalingMultipliesBothFactors) {
   using T = TypeParam;
   std::array<T, 4> d{value_at<T>(0), value_at<T>(1), value_at<T>(2), value_at<T>(3)};
-  std::mdspan x(d.data(), 4);
+  stdlinalg::detail::mds::mdspan x(d.data(), 4);
   const T a = value_at<T>(5);
   const T b = value_at<T>(6);
 
   auto abx = scaled(a, scaled(b, x));
-  static_assert(std::is_same_v<typename decltype(abx)::accessor_type,
-                               scaled_accessor<T, scaled_accessor<T, std::default_accessor<T>>>>);
+  static_assert(
+      std::is_same_v<
+          typename decltype(abx)::accessor_type,
+          scaled_accessor<T, scaled_accessor<T, stdlinalg::detail::mds::default_accessor<T>>>>);
   for (int i = 0; i < 4; ++i) {
     EXPECT_EQ(abx[i], a * (b * x[i])) << "i = " << i;
   }
@@ -249,7 +276,7 @@ TYPED_TEST(Scaled, NestedScalingMultipliesBothFactors) {
 
 TEST(Scaled, MixedScalarTypesPromote) {
   std::array<int, 3> d{1, 2, 3};
-  std::mdspan x(d.data(), 3);
+  stdlinalg::detail::mds::mdspan x(d.data(), 3);
 
   // double * int is double, so the scaled view has double elements even though x holds ints.
   auto half = scaled(0.5, x);
@@ -258,14 +285,14 @@ TEST(Scaled, MixedScalarTypesPromote) {
 
   // complex * double is complex: multiplying by i turns 3 into 3i.
   std::array<double, 3> r{1, 2, 3};
-  auto rotated = scaled(std::complex<double>(0, 1), std::mdspan(r.data(), 3));
+  auto rotated = scaled(std::complex<double>(0, 1), stdlinalg::detail::mds::mdspan(r.data(), 3));
   static_assert(std::is_same_v<decltype(rotated)::value_type, std::complex<double>>);
   EXPECT_EQ(rotated[2], std::complex<double>(0, 3));
 }
 
 TEST(Scaled, ScalingFactorMultipliesFromTheLeft) {
   std::array<word, 2> d{word{"x"}, word{"y"}};
-  std::mdspan x(d.data(), 2);
+  stdlinalg::detail::mds::mdspan x(d.data(), 2);
 
   auto ax = scaled(word{"a"}, x);
   EXPECT_EQ(ax[0], word{"ax"});
@@ -279,7 +306,7 @@ TEST(Scaled, ScalingFactorMultipliesFromTheLeft) {
 // A view of const data can be scaled too; the result still points at the same const memory.
 TEST(Scaled, WorksOverConstData) {
   const std::array<double, 3> d{1, 2, 3};
-  std::mdspan x(d.data(), 3);
+  stdlinalg::detail::mds::mdspan x(d.data(), 3);
   auto sx = scaled(-1.0, x);
   static_assert(std::is_same_v<decltype(sx)::data_handle_type, const double*>);
   EXPECT_EQ(sx[2], -3.0);
@@ -289,7 +316,7 @@ TEST(Scaled, WorksOverConstData) {
 // scales it, offset(p, i) returns a pointer to element i without scaling anything.
 TEST(ScaledAccessor, AccessAndOffsetForwardToTheNestedAccessor) {
   std::array<double, 4> d{1, 2, 3, 4};
-  const SA sa(10.0, std::default_accessor<double>{});
+  const SA sa(10.0, stdlinalg::detail::mds::default_accessor<double>{});
   EXPECT_EQ(sa.scaling_factor(), 10.0);
   EXPECT_EQ(sa.access(d.data(), 2), 30.0);
   EXPECT_EQ(sa.offset(d.data(), 3), d.data() + 3);
@@ -302,7 +329,7 @@ TEST(ScaledAccessor, AccessAndOffsetForwardToTheNestedAccessor) {
 // The converting constructor keeps the scaling factor (implicit and explicit cases), and a
 // default-constructed accessor has a value-initialized (zero) scaling factor.
 TEST(ScaledAccessor, ConvertingConstructorCopiesBothMembers) {
-  const SA sa(3.0, std::default_accessor<double>{});
+  const SA sa(3.0, stdlinalg::detail::mds::default_accessor<double>{});
   const SA_const converted = sa;
   EXPECT_EQ(converted.scaling_factor(), 3.0);
 

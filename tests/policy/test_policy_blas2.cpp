@@ -1,8 +1,8 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <complex>
 #include <execution>
-#include <mdspan>
 #include <vector>
 #include <version>
 
@@ -15,8 +15,8 @@ concept can_policy_gemv =
     requires(Pol p, M m, V v) { stdlinalg::matrix_vector_product(p, m, v, v); };
 
 TEST(PolicyBlas2Negative, NonPolicyRejected) {
-  using M = std::mdspan<double, std::dextents<int, 2>>;
-  using V = std::mdspan<double, std::dextents<int, 1>>;
+  using M = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>>;
+  using V = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 1>>;
   static_assert(!can_policy_gemv<int, M, V>);
 }
 
@@ -30,16 +30,18 @@ TYPED_TEST(PolicyBlas2, AllOverloadsMatchSequential) {
   auto pr = TypeParam::get();
   using stdlinalg::explicit_diagonal, stdlinalg::upper_triangle;
 
-  auto [a, A] = test::make<std::complex<double>>(std::dextents<int, 2>(4, 4), 1);
+  auto [a, A] = test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(4, 4), 1);
   for (int i = 0; i < 4; i++) {
-    A[i, i] += std::complex<double>(4.0, 0.0);
+    stdlinalg::detail::at(A, i, i) += std::complex<double>(4.0, 0.0);
   }
-  auto [x, X] = test::make<std::complex<double>>(std::dextents<int, 1>(4), 2);
-  auto [y, Y] = test::make<std::complex<double>>(std::dextents<int, 1>(4), 3);
+  auto [x, X] = test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 1>(4), 2);
+  auto [y, Y] = test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 1>(4), 3);
 
   auto check_vec = [&](auto fn_pol, auto fn_seq) {
-    auto [z1, Z1] = test::make<std::complex<double>>(std::dextents<int, 1>(4), 9);
-    auto [z2, Z2] = test::make<std::complex<double>>(std::dextents<int, 1>(4), 9);
+    auto [z1, Z1] =
+        test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 1>(4), 9);
+    auto [z2, Z2] =
+        test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 1>(4), 9);
     fn_pol(Z1);
     fn_seq(Z2);
     EXPECT_EQ(z1, z2);
@@ -121,8 +123,10 @@ TYPED_TEST(PolicyBlas2, AllOverloadsMatchSequential) {
 
   // rank1, syr/her, syr2/her2
   auto check_mat = [&](auto fn_pol, auto fn_seq) {
-    auto [m1, M1] = test::make<std::complex<double>>(std::dextents<int, 2>(4, 4), 8);
-    auto [m2, M2] = test::make<std::complex<double>>(std::dextents<int, 2>(4, 4), 8);
+    auto [m1, M1] =
+        test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(4, 4), 8);
+    auto [m2, M2] =
+        test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(4, 4), 8);
     fn_pol(M1);
     fn_seq(M2);
     EXPECT_EQ(m1, m2);

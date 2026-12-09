@@ -1,8 +1,8 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <complex>
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <vector>
 
@@ -27,7 +27,7 @@ void reference(X x, Y y, F f) {
   } else {
     for (int i = 0; i < int(x.extent(0)); i++) {
       for (int j = 0; j < int(x.extent(1)); j++) {
-        y[i, j] = f(x[i, j]);
+        stdlinalg::detail::at(y, i, j) = f(stdlinalg::detail::at(x, i, j));
       }
     }
   }
@@ -47,9 +47,9 @@ void check(Extents e) {
 
 template <class T, class Extents>
 void check_layouts(Extents e) {
-  using L = std::layout_left;
-  using R = std::layout_right;
-  using S = std::layout_stride;
+  using L = stdlinalg::detail::mds::layout_left;
+  using R = stdlinalg::detail::mds::layout_right;
+  using S = stdlinalg::detail::mds::layout_stride;
   check<T, L, L>(e);
   check<T, R, R>(e);
   check<T, S, S>(e);
@@ -60,22 +60,23 @@ void check_layouts(Extents e) {
 }
 
 TYPED_TEST(Copy, Vectors) {
-  check_layouts<TypeParam>(std::dextents<int, 1>(7));
-  check_layouts<TypeParam>(std::extents<int, 5>{});
-  check_layouts<TypeParam>(std::dextents<int, 1>(0));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 1>(7));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::extents<int, 5>{});
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 1>(0));
 }
 
 TYPED_TEST(Copy, Matrices) {
-  check_layouts<TypeParam>(std::dextents<int, 2>(4, 6));
-  check_layouts<TypeParam>(std::extents<int, 3, 2>{});
-  check_layouts<TypeParam>(std::dextents<int, 2>(0, 3));
-  check_layouts<TypeParam>(std::dextents<int, 2>(3, 0));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(4, 6));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::extents<int, 3, 2>{});
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(0, 3));
+  check_layouts<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(3, 0));
 }
 
 TYPED_TEST(Copy, FromConjugatedView) {
-  auto [x, X] = test::make<TypeParam, std::layout_left>(std::dextents<int, 2>(3, 4), 1);
-  auto [y, Y] = test::make<TypeParam>(std::dextents<int, 2>(3, 4), 2);
-  auto [r, R] = test::make<TypeParam>(std::dextents<int, 2>(3, 4), 3);
+  auto [x, X] = test::make<TypeParam, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::dextents<int, 2>(3, 4), 1);
+  auto [y, Y] = test::make<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(3, 4), 2);
+  auto [r, R] = test::make<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(3, 4), 3);
   reference(X, R, [](TypeParam v) {
     if constexpr (std::is_arithmetic_v<TypeParam>) {
       return v;
@@ -88,9 +89,12 @@ TYPED_TEST(Copy, FromConjugatedView) {
 }
 
 TYPED_TEST(Copy, FromTransposedView) {
-  auto [x, X] = test::make<TypeParam, std::layout_right>(std::dextents<int, 2>(4, 3), 1);
-  auto [y, Y] = test::make<TypeParam, std::layout_left>(std::dextents<int, 2>(3, 4), 2);
-  auto [r, R] = test::make<TypeParam, std::layout_left>(std::dextents<int, 2>(3, 4), 3);
+  auto [x, X] = test::make<TypeParam, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::dextents<int, 2>(4, 3), 1);
+  auto [y, Y] = test::make<TypeParam, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::dextents<int, 2>(3, 4), 2);
+  auto [r, R] = test::make<TypeParam, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::dextents<int, 2>(3, 4), 3);
   reference(transposed(X), R, identity);
   stdlinalg::copy(transposed(X), Y);
   EXPECT_LINALG_NEAR(Y, R);
@@ -99,8 +103,11 @@ TYPED_TEST(Copy, FromTransposedView) {
 TEST(Copy, ConstInputMixedExtentsAndElementTypes) {
   std::vector<float> x{1.5f, -2.25f, 3};
   std::vector<double> y(3);
-  stdlinalg::copy(std::mdspan<const float, std::extents<int, 3>>(x.data()),
-                  std::mdspan<double, std::dextents<std::size_t, 1>>(y.data(), 3));
+  stdlinalg::copy(
+      stdlinalg::detail::mds::mdspan<const float, stdlinalg::detail::mds::extents<int, 3>>(
+          x.data()),
+      stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<std::size_t, 1>>(
+          y.data(), 3));
   EXPECT_EQ(y, (std::vector<double>{1.5, -2.25, 3}));
 }
 
@@ -108,8 +115,10 @@ TEST(Copy, ConstInputMixedExtentsAndElementTypes) {
 TEST(Copy, LeavesGapsInStridedOutputAlone) {
   std::vector<double> x{1, 2, 3, 4, 5, 6};
   std::vector<double> y(12, -1);
-  auto Y = test::mapping<std::layout_stride>(std::dextents<int, 2>(2, 3));
-  stdlinalg::copy(std::mdspan(x.data(), 2, 3), std::mdspan(y.data(), Y));
+  auto Y = test::mapping<stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<int, 2>(2, 3));
+  stdlinalg::copy(stdlinalg::detail::mds::mdspan(x.data(), 2, 3),
+                  stdlinalg::detail::mds::mdspan(y.data(), Y));
   int written = 0;
   for (double v : y) {
     written += v != -1;

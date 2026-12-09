@@ -1,8 +1,8 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <complex>
 #include <execution>
-#include <mdspan>
 #include <vector>
 #include <version>
 
@@ -14,7 +14,7 @@ template <class Pol, class M>
 concept can_policy_gemm = requires(Pol p, M m) { stdlinalg::matrix_product(p, m, m, m); };
 
 TEST(PolicyBlas3Negative, NonPolicyRejected) {
-  using M = std::mdspan<double, std::dextents<int, 2>>;
+  using M = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>>;
   static_assert(!can_policy_gemm<int, M>);
 }
 
@@ -28,16 +28,18 @@ TYPED_TEST(PolicyBlas3, AllOverloadsMatchSequential) {
   auto pr = TypeParam::get();
   using stdlinalg::explicit_diagonal, stdlinalg::upper_triangle;
 
-  auto [a, A] = test::make<std::complex<double>>(std::dextents<int, 2>(3, 3), 1);
+  auto [a, A] = test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(3, 3), 1);
   for (int i = 0; i < 3; i++) {
-    A[i, i] += std::complex<double>(4.0, 0.0);
+    stdlinalg::detail::at(A, i, i) += std::complex<double>(4.0, 0.0);
   }
-  auto [b, B] = test::make<std::complex<double>>(std::dextents<int, 2>(3, 3), 2);
-  auto [e, E] = test::make<std::complex<double>>(std::dextents<int, 2>(3, 3), 3);
+  auto [b, B] = test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(3, 3), 2);
+  auto [e, E] = test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(3, 3), 3);
 
   auto check_mat = [&](auto fn_pol, auto fn_seq) {
-    auto [c1, C1] = test::make<std::complex<double>>(std::dextents<int, 2>(3, 3), 9);
-    auto [c2, C2] = test::make<std::complex<double>>(std::dextents<int, 2>(3, 3), 9);
+    auto [c1, C1] =
+        test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(3, 3), 9);
+    auto [c2, C2] =
+        test::make<std::complex<double>>(stdlinalg::detail::mds::dextents<int, 2>(3, 3), 9);
     fn_pol(C1);
     fn_seq(C2);
     EXPECT_EQ(c1, c2);

@@ -1,8 +1,8 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <cmath>
 #include <complex>
-#include <mdspan>
 #include <type_traits>
 #include <vector>
 
@@ -83,35 +83,37 @@ TEST(GivensSetup, Complex) {
 }
 
 TEST(GivensApply, RealAndComplexAndStrided) {
-  auto [x, X] = test::make<double, std::layout_stride>(std::dextents<int, 1>(6), 1);
-  auto [y, Y] = test::make<double>(std::dextents<int, 1>(6), 2);
+  auto [x, X] = test::make<double, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<int, 1>(6), 1);
+  auto [y, Y] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(6), 2);
   auto x_orig = x;
   auto y_orig = y;
   auto g = setup_givens_rotation(3.0, 4.0);
   apply_givens_rotation(X, Y, g.c, g.s);
   apply_givens_rotation(X, Y, g.c, -g.s);
-  EXPECT_LINALG_NEAR(X, std::mdspan(x_orig.data(), X.mapping()));
-  EXPECT_LINALG_NEAR(Y, std::mdspan(y_orig.data(), Y.mapping()));
+  EXPECT_LINALG_NEAR(X, stdlinalg::detail::mds::mdspan(x_orig.data(), X.mapping()));
+  EXPECT_LINALG_NEAR(Y, stdlinalg::detail::mds::mdspan(y_orig.data(), Y.mapping()));
 
   using C = std::complex<double>;
-  auto [cx, CX] = test::make<C>(std::extents<int, 4>{}, 3);
-  auto [cy, CY] = test::make<C, std::layout_stride>(std::extents<int, 4>{}, 4);
+  auto [cx, CX] = test::make<C>(stdlinalg::detail::mds::extents<int, 4>{}, 3);
+  auto [cy, CY] = test::make<C, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::extents<int, 4>{}, 4);
   auto cx0 = cx;
   auto cy0 = cy;
   auto cg = setup_givens_rotation(C{1, 2}, C{-3, 4});
   apply_givens_rotation(CX, CY, cg.c, cg.s);
   apply_givens_rotation(CX, CY, cg.c, -cg.s);
-  EXPECT_LINALG_NEAR(CX, std::mdspan(cx0.data(), CX.mapping()));
-  EXPECT_LINALG_NEAR(CY, std::mdspan(cy0.data(), CY.mapping()));
+  EXPECT_LINALG_NEAR(CX, stdlinalg::detail::mds::mdspan(cx0.data(), CX.mapping()));
+  EXPECT_LINALG_NEAR(CY, stdlinalg::detail::mds::mdspan(cy0.data(), CY.mapping()));
 
   // Real c,s applied to complex vectors (ZDROT)
   apply_givens_rotation(CX, CY, g.c, g.s);
   apply_givens_rotation(CX, CY, g.c, -g.s);
-  EXPECT_LINALG_NEAR(CX, std::mdspan(cx0.data(), CX.mapping()));
-  EXPECT_LINALG_NEAR(CY, std::mdspan(cy0.data(), CY.mapping()));
+  EXPECT_LINALG_NEAR(CX, stdlinalg::detail::mds::mdspan(cx0.data(), CX.mapping()));
+  EXPECT_LINALG_NEAR(CY, stdlinalg::detail::mds::mdspan(cy0.data(), CY.mapping()));
 
-  auto [e1, E1] = test::make<double>(std::dextents<int, 1>(0), 1);
-  auto [e2, E2] = test::make<double>(std::dextents<int, 1>(0), 2);
+  auto [e1, E1] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(0), 1);
+  auto [e2, E2] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(0), 2);
   apply_givens_rotation(E1, E2, 1.0, 0.0);
 }
 
@@ -119,12 +121,13 @@ template <class V1, class V2, class C, class S>
 concept can_apply = requires(V1 v1, V2 v2, C c, S s) { apply_givens_rotation(v1, v2, c, s); };
 
 TEST(GivensApply, ConstraintsAndDeath) {
-  using VF = std::mdspan<float, std::dextents<int, 1>>;
-  using VC = std::mdspan<std::complex<double>, std::dextents<int, 1>>;
+  using VF = stdlinalg::detail::mds::mdspan<float, stdlinalg::detail::mds::dextents<int, 1>>;
+  using VC = stdlinalg::detail::mds::mdspan<std::complex<double>,
+                                            stdlinalg::detail::mds::dextents<int, 1>>;
   static_assert(can_apply<VF, VF, float, float>);
   static_assert(!can_apply<VF, VC, float, std::complex<double>>);
 
-  auto [x, X] = test::make<double>(std::dextents<int, 1>(3));
-  auto [y, Y] = test::make<double>(std::dextents<int, 1>(4));
+  auto [x, X] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(3));
+  auto [y, Y] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(4));
   EXPECT_PRECONDITION_DEATH(apply_givens_rotation(X, Y, 1.0, 0.0));
 }
