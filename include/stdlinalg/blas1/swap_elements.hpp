@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/transposed.hpp>
@@ -41,6 +42,14 @@ void swap_elements(InOutObj1 x, InOutObj2 y) {
       }
     }
   }
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::inout_object InOutObj1,
+          detail::inout_object InOutObj2>
+  requires(InOutObj1::rank() == InOutObj2::rank())
+void swap_elements(ExecutionPolicy&& exec, InOutObj1 x, InOutObj2 y) {
+  (void)exec;
+  stdlinalg::swap_elements(x, y);
 }
 
 }  // namespace stdlinalg

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/transposed.hpp>
 
@@ -25,6 +26,13 @@ void scale(Scalar alpha, InOutObj x) {
       }
     }
   }
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::scalar Scalar,
+          detail::inout_object InOutObj>
+void scale(ExecutionPolicy&& exec, Scalar alpha, InOutObj x) {
+  (void)exec;
+  stdlinalg::scale(alpha, x);
 }
 
 }  // namespace stdlinalg

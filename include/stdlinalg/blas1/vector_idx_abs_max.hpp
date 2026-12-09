@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 
 #include <concepts>
@@ -39,6 +40,12 @@ typename InVec::size_type vector_idx_abs_max(InVec v) {
     }
   }
   return idx;
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec>
+typename InVec::size_type vector_idx_abs_max(ExecutionPolicy&& exec, InVec v) {
+  (void)exec;
+  return stdlinalg::vector_idx_abs_max(v);
 }
 
 }  // namespace stdlinalg
