@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/transposed.hpp>
@@ -34,6 +35,14 @@ void copy(InObj x, OutObj y) {
       }
     }
   }
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_object InObj,
+          detail::out_object OutObj>
+  requires(InObj::rank() == OutObj::rank())
+void copy(ExecutionPolicy&& exec, InObj x, OutObj y) {
+  (void)exec;
+  stdlinalg::copy(x, y);
 }
 
 }  // namespace stdlinalg

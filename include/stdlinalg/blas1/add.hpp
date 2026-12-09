@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/transposed.hpp>
@@ -29,6 +30,14 @@ void add(InObj1 x, InObj2 y, OutObj z) {
       }
     }
   }
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_object InObj1,
+          detail::in_object InObj2, detail::out_object OutObj>
+  requires(InObj1::rank() == OutObj::rank() && InObj2::rank() == OutObj::rank())
+void add(ExecutionPolicy&& exec, InObj1 x, InObj2 y, OutObj z) {
+  (void)exec;
+  stdlinalg::add(x, y, z);
 }
 
 }  // namespace stdlinalg

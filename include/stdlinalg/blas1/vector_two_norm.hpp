@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/precision.hpp>
 #include <stdlinalg/detail/sum_of_squares.hpp>
@@ -35,6 +36,19 @@ template <detail::in_vector InVec>
 auto vector_two_norm(InVec v) {
   using A = decltype(detail::abs_if_needed(std::declval<typename InVec::value_type>()));
   return stdlinalg::vector_two_norm(v, decltype(std::declval<A>() * std::declval<A>()){});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec, detail::scalar Scalar>
+Scalar vector_two_norm(ExecutionPolicy&& exec, InVec v, Scalar init) {
+  (void)exec;
+  return stdlinalg::vector_two_norm(v, init);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec>
+auto vector_two_norm(ExecutionPolicy&& exec, InVec v) {
+  using A = decltype(detail::abs_if_needed(std::declval<typename InVec::value_type>()));
+  return stdlinalg::vector_two_norm(std::forward<ExecutionPolicy>(exec), v,
+                                    decltype(std::declval<A>() * std::declval<A>()){});
 }
 
 }  // namespace stdlinalg
