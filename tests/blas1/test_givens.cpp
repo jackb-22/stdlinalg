@@ -14,7 +14,8 @@ using stdlinalg::apply_givens_rotation;
 using stdlinalg::setup_givens_rotation;
 using stdlinalg::setup_givens_rotation_result;
 
-static_assert(std::is_same_v<decltype(setup_givens_rotation_result<std::complex<float>>::c), float>);
+static_assert(
+    std::is_same_v<decltype(setup_givens_rotation_result<std::complex<float>>::c), float>);
 static_assert(std::is_same_v<decltype(setup_givens_rotation_result<std::complex<float>>::s),
                              std::complex<float>>);
 static_assert(noexcept(setup_givens_rotation(1.0, 2.0)));
@@ -25,9 +26,9 @@ TEST(GivensSetup, Real) {
   struct pair {
     double a, b;
   };
-  for (auto [a, b] : {pair{3, 4}, pair{-3, 4}, pair{3, -4}, pair{0, 5}, pair{0, -5}, pair{5, 0},
-                      pair{-5, 0}, pair{0, 0}, pair{1e300, 1e300}, pair{1e-300, 1e-300},
-                      pair{1e-300, 1.0}}) {
+  for (auto [a, b] :
+       {pair{3, 4}, pair{-3, 4}, pair{3, -4}, pair{0, 5}, pair{0, -5}, pair{5, 0}, pair{-5, 0},
+        pair{0, 0}, pair{1e300, 1e300}, pair{1e-300, 1e-300}, pair{1e-300, 1.0}}) {
     auto res = setup_givens_rotation(a, b);
     EXPECT_TRUE(std::isfinite(res.c));
     EXPECT_TRUE(std::isfinite(res.s));
@@ -55,10 +56,9 @@ TEST(GivensSetup, Complex) {
     C a, b;
   };
   for (auto [a, b] :
-       {pair{{3, 4}, {1, -2}}, pair{{0, 0}, {3, -4}}, pair{{3, -4}, {0, 0}},
-        pair{{0, 0}, {0, 0}}, pair{{1e300, -1e300}, {1e300, 1e300}},
-        pair{{1e-300, 1e-300}, {1e-300, -1e-300}}, pair{{1e-300, 0}, {1.0, -2.0}},
-        pair{{1e-200, 0}, {1e200, -1e200}}}) {
+       {pair{{3, 4}, {1, -2}}, pair{{0, 0}, {3, -4}}, pair{{3, -4}, {0, 0}}, pair{{0, 0}, {0, 0}},
+        pair{{1e300, -1e300}, {1e300, 1e300}}, pair{{1e-300, 1e-300}, {1e-300, -1e-300}},
+        pair{{1e-300, 0}, {1.0, -2.0}}, pair{{1e-200, 0}, {1e200, -1e200}}}) {
     auto res = setup_givens_rotation(a, b);
     EXPECT_TRUE(std::isfinite(res.c));
     EXPECT_TRUE(std::isfinite(res.s.real()) && std::isfinite(res.s.imag()));
@@ -66,8 +66,8 @@ TEST(GivensSetup, Complex) {
     EXPECT_GE(res.c, 0.0);
     EXPECT_NEAR(res.c * res.c + std::norm(res.s), 1.0, 1e-14);
     if (a != C(0) || b != C(0)) {
-      double scale = std::max({std::abs(a.real()), std::abs(a.imag()), std::abs(b.real()),
-                               std::abs(b.imag())});
+      double scale = std::max(
+          {std::abs(a.real()), std::abs(a.imag()), std::abs(b.real()), std::abs(b.imag())});
       C as = a / scale;
       C bs = b / scale;
       C rs = res.r / scale;

@@ -26,7 +26,8 @@ Scalar matrix_frob_norm(InMat A, Scalar init) {
                                       Scalar>);
 
   if constexpr (std::is_same_v<typename InMat::layout_type, std::layout_left>) {
-    return stdlinalg::matrix_frob_norm(stdlinalg::transposed(A), init);  // walk column-major storage contiguously
+    return stdlinalg::matrix_frob_norm(stdlinalg::transposed(A),
+                                       init);  // walk column-major storage contiguously
   } else {
     using R = std::common_type_t<Abs, InitAbs>;
     detail::sum_of_squares<R> s;

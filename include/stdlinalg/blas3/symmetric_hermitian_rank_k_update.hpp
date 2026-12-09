@@ -21,8 +21,7 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
   static_assert((packed_triangle_is<typename E::layout_type, Triangle> && ...));
   static_assert(possibly_multipliable<InMat, AT, OutMat>());
   static_assert((possibly_addable<OutMat, E, OutMat>() && ...));
-  STDLINALG_PRECONDITION(multipliable(A, stdlinalg::transposed(A), C) &&
-                         (addable(C, e, C) && ...));
+  STDLINALG_PRECONDITION(multipliable(A, stdlinalg::transposed(A), C) && (addable(C, e, C) && ...));
 
   using IC = typename OutMat::index_type;
   using KA = typename InMat::index_type;
@@ -38,10 +37,10 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
 
   auto update_cell = [&](IC i, IC j) {
     using VA = typename InMat::value_type;
-    using ProdT = std::conditional_t<
-        S == structure::hermitian,
-        decltype(std::declval<VA>() * conj_if_needed(std::declval<VA>())),
-        decltype(std::declval<VA>() * std::declval<VA>())>;
+    using ProdT =
+        std::conditional_t<S == structure::hermitian,
+                           decltype(std::declval<VA>() * conj_if_needed(std::declval<VA>())),
+                           decltype(std::declval<VA>() * std::declval<VA>())>;
     ProdT acc{};
     for (KA k = 0; k < k_dim; k++) {
       if constexpr (S == structure::hermitian) {
@@ -94,8 +93,8 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
 }  // namespace detail
 
 // [linalg.algs.blas3.rankk]
-template <detail::scalar Scalar, detail::in_matrix InMat,
-          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+template <detail::scalar Scalar, detail::in_matrix InMat, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
 void symmetric_matrix_rank_k_update(Scalar alpha, InMat A, OutMat C, Triangle t) {
   detail::sym_her_rankk<detail::structure::symmetric>(alpha, A, C, t);
 }
@@ -106,8 +105,8 @@ void symmetric_matrix_rank_k_update(Scalar alpha, InMat1 A, InMat2 E, OutMat C, 
   detail::sym_her_rankk<detail::structure::symmetric>(alpha, A, C, t, E);
 }
 
-template <detail::scalar Scalar, detail::in_matrix InMat,
-          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+template <detail::scalar Scalar, detail::in_matrix InMat, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
 void hermitian_matrix_rank_k_update(Scalar alpha, InMat A, OutMat C, Triangle t) {
   detail::sym_her_rankk<detail::structure::hermitian>(alpha, A, C, t);
 }

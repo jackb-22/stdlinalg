@@ -13,13 +13,10 @@ namespace stdlinalg {
 template <detail::in_vector InVec, detail::scalar Scalar>
 Scalar vector_abs_sum(InVec v, Scalar init) {
   using V = typename InVec::value_type;
-  static_assert(
-      std::is_convertible_v<decltype(init +
-                                     detail::abs_if_needed(
-                                         detail::real_if_needed(std::declval<V>())) +
-                                     detail::abs_if_needed(
-                                         detail::imag_if_needed(std::declval<V>()))),
-                            Scalar>);
+  static_assert(std::is_convertible_v<
+                decltype(init + detail::abs_if_needed(detail::real_if_needed(std::declval<V>())) +
+                         detail::abs_if_needed(detail::imag_if_needed(std::declval<V>()))),
+                Scalar>);
 
   using R = detail::real_part_t<Scalar>;
   using VR = detail::real_part_t<V>;

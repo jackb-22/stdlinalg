@@ -91,8 +91,8 @@ void sym_her_rank1(Scalar alpha, InVec x, OutMat A, Triangle, E... e) {
 }  // namespace detail
 
 // [linalg.algs.blas2.symherrank1]
-template <detail::scalar Scalar, detail::in_vector InVec,
-          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+template <detail::scalar Scalar, detail::in_vector InVec, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
 void symmetric_matrix_rank_1_update(Scalar alpha, InVec x, OutMat A, Triangle t) {
   detail::sym_her_rank1<detail::structure::symmetric>(alpha, x, A, t);
 }
@@ -103,8 +103,8 @@ void symmetric_matrix_rank_1_update(Scalar alpha, InVec x, InMat E, OutMat A, Tr
   detail::sym_her_rank1<detail::structure::symmetric>(alpha, x, A, t, E);
 }
 
-template <detail::scalar Scalar, detail::in_vector InVec,
-          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+template <detail::scalar Scalar, detail::in_vector InVec, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
 void hermitian_matrix_rank_1_update(Scalar alpha, InVec x, OutMat A, Triangle t) {
   detail::sym_her_rank1<detail::structure::hermitian>(alpha, x, A, t);
 }

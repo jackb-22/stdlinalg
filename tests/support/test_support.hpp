@@ -47,10 +47,10 @@ inline const std::execution::unsequenced_policy& Pol<std::execution::unsequenced
   return std::execution::unseq;
 }
 
-using PolicyTypes = ::testing::Types<Pol<std::execution::sequenced_policy>,
-                                     Pol<std::execution::parallel_policy>,
-                                     Pol<std::execution::parallel_unsequenced_policy>,
-                                     Pol<std::execution::unsequenced_policy>>;
+using PolicyTypes =
+    ::testing::Types<Pol<std::execution::sequenced_policy>, Pol<std::execution::parallel_policy>,
+                     Pol<std::execution::parallel_unsequenced_policy>,
+                     Pol<std::execution::unsequenced_policy>>;
 #endif
 
 template <class T>
@@ -116,13 +116,13 @@ auto make(Extents e, unsigned seed = 1) {
 template <class T, class Triangle, class StorageOrder>
 auto make_packed(int n, unsigned seed = 1) {
   return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::dextents<int, 2>(n, n),
-                                                                       seed);
+                                                                        seed);
 }
 
 template <class T, class Triangle, class StorageOrder, int N>
 auto make_packed(unsigned seed = 1) {
   return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::extents<int, N, N>{},
-                                                                       seed);
+                                                                        seed);
 }
 
 template <class T, class... Tags>
@@ -152,7 +152,8 @@ void poison_unused(A a, Triangle t, Diagonal d) {
   }
 }
 
-template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle, class T>
+template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle,
+          class T>
 void fill_outside(A a, Triangle, T val) {
   if constexpr (!stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>) {
     constexpr bool upper = std::is_same_v<Triangle, stdlinalg::upper_triangle_t>;
@@ -166,7 +167,8 @@ void fill_outside(A a, Triangle, T val) {
   }
 }
 
-template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle, class T>
+template <class A, one_of<stdlinalg::upper_triangle_t, stdlinalg::lower_triangle_t> Triangle,
+          class T>
 bool outside_unchanged(A a, Triangle, T val) {
   if constexpr (stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>) {
     return true;
@@ -370,9 +372,8 @@ void fill_mat2(A a, int seed) {
 }  // namespace test
 
 #define EXPECT_LINALG_NEAR(...) EXPECT_TRUE(::test::near(__VA_ARGS__))
-#define EXPECT_PRECONDITION_DEATH(...)                  \
-  do {                                                  \
-    GTEST_FLAG_SET(death_test_style, "threadsafe");     \
-    EXPECT_DEATH({ __VA_ARGS__; },                      \
-                 "stdlinalg precondition failed");      \
+#define EXPECT_PRECONDITION_DEATH(...)                               \
+  do {                                                               \
+    GTEST_FLAG_SET(death_test_style, "threadsafe");                  \
+    EXPECT_DEATH({ __VA_ARGS__; }, "stdlinalg precondition failed"); \
   } while (0)

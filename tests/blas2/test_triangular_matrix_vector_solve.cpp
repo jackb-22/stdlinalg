@@ -81,8 +81,8 @@ TYPED_TEST(Trsv, PackedLayouts) {
                                                                            explicit_diagonal);
     check<TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>>(e, upper_triangle,
                                                                         implicit_unit_diagonal);
-    check<TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>>(
-        e, lower_triangle, implicit_unit_diagonal);
+    check<TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>>(e, lower_triangle,
+                                                                           implicit_unit_diagonal);
     check<TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>>(e, lower_triangle,
                                                                         explicit_diagonal);
   }

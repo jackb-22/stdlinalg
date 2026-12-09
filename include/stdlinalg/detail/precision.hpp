@@ -33,11 +33,10 @@ template <class T>
 using real_part_t = typename real_part<T>::type;
 
 template <class Scalar, class... V>
-constexpr bool promote_terms =
-    floating_or_complex<Scalar> && (floating_or_complex<V> && ...) &&
-    ((std::numeric_limits<real_part_t<Scalar>>::digits >
-      std::numeric_limits<real_part_t<V>>::digits) ||
-     ...);
+constexpr bool promote_terms = floating_or_complex<Scalar> && (floating_or_complex<V> && ...) &&
+                               ((std::numeric_limits<real_part_t<Scalar>>::digits >
+                                 std::numeric_limits<real_part_t<V>>::digits) ||
+                                ...);
 
 template <class Scalar, class... V>
 using promoted_t = std::conditional_t<(is_complex<Scalar> || ... || is_complex<V>),

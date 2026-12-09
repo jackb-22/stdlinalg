@@ -130,8 +130,7 @@ void triangular_matrix_left_product(InMat A, Triangle, DiagonalStorage, InOutMat
   static_assert(detail::packed_triangle_is<typename InMat::layout_type, Triangle>);
   static_assert(detail::possibly_multipliable<InMat, InOutMat, InOutMat>());
   static_assert(detail::compatible_static_extents<InMat, InMat>(0, 1));
-  STDLINALG_PRECONDITION(detail::multipliable(A, C, C) &&
-                         std::cmp_equal(A.extent(0), A.extent(1)));
+  STDLINALG_PRECONDITION(detail::multipliable(A, C, C) && std::cmp_equal(A.extent(0), A.extent(1)));
 
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
   constexpr bool unit = std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>;
@@ -165,8 +164,7 @@ void triangular_matrix_right_product(InMat A, Triangle, DiagonalStorage, InOutMa
   static_assert(detail::packed_triangle_is<typename InMat::layout_type, Triangle>);
   static_assert(detail::possibly_multipliable<InOutMat, InMat, InOutMat>());
   static_assert(detail::compatible_static_extents<InMat, InMat>(0, 1));
-  STDLINALG_PRECONDITION(detail::multipliable(C, A, C) &&
-                         std::cmp_equal(A.extent(0), A.extent(1)));
+  STDLINALG_PRECONDITION(detail::multipliable(C, A, C) && std::cmp_equal(A.extent(0), A.extent(1)));
 
   constexpr bool upper = std::is_same_v<Triangle, upper_triangle_t>;
   constexpr bool unit = std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>;

@@ -114,13 +114,15 @@ TYPED_TEST(PolicyBlas3, AllOverloadsMatchSequential) {
 
   // syrk, herk, syr2k, her2k (8)
   std::complex<double> alpha{1.5, -0.5};
-  check_mat([&](auto C) { stdlinalg::symmetric_matrix_rank_k_update(p, alpha, A, C, upper_triangle); },
-            [&](auto C) { stdlinalg::symmetric_matrix_rank_k_update(alpha, A, C, upper_triangle); });
+  check_mat(
+      [&](auto C) { stdlinalg::symmetric_matrix_rank_k_update(p, alpha, A, C, upper_triangle); },
+      [&](auto C) { stdlinalg::symmetric_matrix_rank_k_update(alpha, A, C, upper_triangle); });
   check_mat(
       [&](auto C) { stdlinalg::symmetric_matrix_rank_k_update(p, alpha, A, E, C, upper_triangle); },
       [&](auto C) { stdlinalg::symmetric_matrix_rank_k_update(alpha, A, E, C, upper_triangle); });
-  check_mat([&](auto C) { stdlinalg::hermitian_matrix_rank_k_update(p, alpha, A, C, upper_triangle); },
-            [&](auto C) { stdlinalg::hermitian_matrix_rank_k_update(alpha, A, C, upper_triangle); });
+  check_mat(
+      [&](auto C) { stdlinalg::hermitian_matrix_rank_k_update(p, alpha, A, C, upper_triangle); },
+      [&](auto C) { stdlinalg::hermitian_matrix_rank_k_update(alpha, A, C, upper_triangle); });
   check_mat(
       [&](auto C) { stdlinalg::hermitian_matrix_rank_k_update(p, alpha, A, E, C, upper_triangle); },
       [&](auto C) { stdlinalg::hermitian_matrix_rank_k_update(alpha, A, E, C, upper_triangle); });
@@ -139,15 +141,16 @@ TYPED_TEST(PolicyBlas3, AllOverloadsMatchSequential) {
   auto div = [](auto u, auto v) { return u / v; };
   check_mat(
       [&](auto C) {
-        stdlinalg::triangular_matrix_matrix_left_solve(p, A, upper_triangle, explicit_diagonal, B, C);
+        stdlinalg::triangular_matrix_matrix_left_solve(p, A, upper_triangle, explicit_diagonal, B,
+                                                       C);
       },
       [&](auto C) {
         stdlinalg::triangular_matrix_matrix_left_solve(A, upper_triangle, explicit_diagonal, B, C);
       });
   check_mat(
       [&](auto C) {
-        stdlinalg::triangular_matrix_matrix_left_solve(p, A, upper_triangle, explicit_diagonal, B, C,
-                                                       div);
+        stdlinalg::triangular_matrix_matrix_left_solve(p, A, upper_triangle, explicit_diagonal, B,
+                                                       C, div);
       },
       [&](auto C) {
         stdlinalg::triangular_matrix_matrix_left_solve(A, upper_triangle, explicit_diagonal, B, C,

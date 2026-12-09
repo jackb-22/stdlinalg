@@ -32,7 +32,8 @@ void check(int n, int k, auto t) {
   auto [c_buf, C] = test::make<T, CLayout>(std::dextents<int, 2>(n, n), 3);
   test::poison_unused(E, t, stdlinalg::explicit_diagonal);
 
-  auto full_e = test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
+  auto full_e =
+      test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
   std::vector<T> r_over(static_cast<std::size_t>(n * n)), r_upd(static_cast<std::size_t>(n * n));
   std::mdspan<T, std::dextents<int, 2>> RO(r_over.data(), n, n), RU(r_upd.data(), n, n);
   auto a_eff = [&] {
@@ -114,8 +115,8 @@ TEST(SymHerRankKExtra, HermitianAlphaRealDiagonalRealAndMat2Order) {
   for (int i = 0; i < 2; i++) {
     EXPECT_EQ((C_m[i, i]).imag(), 0.0);
   }
-  EXPECT_EQ((C_m[0, 1]), (C{1.0, 9.0} + 2.0 * (A[0, 0] * std::conj(A[1, 0]) +
-                                                A[0, 1] * std::conj(A[1, 1]))));
+  EXPECT_EQ((C_m[0, 1]),
+            (C{1.0, 9.0} + 2.0 * (A[0, 0] * std::conj(A[1, 0]) + A[0, 1] * std::conj(A[1, 1]))));
 
   using test::mat2;
   mat2 alpha{1, 2, 0, 1};

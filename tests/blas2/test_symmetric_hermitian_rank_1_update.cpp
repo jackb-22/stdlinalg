@@ -34,7 +34,8 @@ void check(Extents e, auto t) {
   auto [a, A] = test::make<T, Layout>(e, 3);
   test::poison_unused(E, t, stdlinalg::explicit_diagonal);
 
-  auto full_e = test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
+  auto full_e =
+      test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
   std::vector<T> r_over(std::size_t(n * n)), r_upd(std::size_t(n * n));
   std::mdspan<T, std::dextents<int, 2>> RO(r_over.data(), n, n), RU(r_upd.data(), n, n);
   auto a_eff = [&] {
@@ -61,7 +62,8 @@ void check(Extents e, auto t) {
     symmetric_matrix_rank_1_update(alpha, X, A, t);
   }
   EXPECT_TRUE(test::outside_unchanged(A, t, sentinel));
-  auto got_o = test::dense(A, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
+  auto got_o =
+      test::dense(A, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
   EXPECT_LINALG_NEAR(got_o.view, RO);
 
   if constexpr (Herm) {
@@ -70,7 +72,8 @@ void check(Extents e, auto t) {
     symmetric_matrix_rank_1_update(alpha, X, E, A, t);
   }
   EXPECT_TRUE(test::outside_unchanged(A, t, sentinel));
-  auto got_u = test::dense(A, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
+  auto got_u =
+      test::dense(A, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
   EXPECT_LINALG_NEAR(got_u.view, RU);
 
   test::fill_outside(E, t, sentinel);
@@ -95,7 +98,8 @@ TYPED_TEST(SymHerRank1, MatchesReference) {
     check<true, TypeParam, std::layout_right>(e, upper_triangle);
     check<true, TypeParam, std::layout_stride>(e, lower_triangle);
 
-    check<false, TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>>(e, upper_triangle);
+    check<false, TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>>(e,
+                                                                                  upper_triangle);
     check<false, TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>>(e, lower_triangle);
     check<true, TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>>(e, upper_triangle);
     check<true, TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>>(e, lower_triangle);

@@ -55,10 +55,9 @@ class layout_blas_packed {
     static_assert(Extents::static_extent(0) == std::dynamic_extent ||
                   Extents::static_extent(1) == std::dynamic_extent ||
                   Extents::static_extent(0) == Extents::static_extent(1));
-    static_assert(
-        Extents::rank_dynamic() != 0 ||
-        detail::packed_size_representable<typename Extents::index_type>(
-            static_cast<typename Extents::index_type>(Extents::static_extent(0))));
+    static_assert(Extents::rank_dynamic() != 0 ||
+                  detail::packed_size_representable<typename Extents::index_type>(
+                      static_cast<typename Extents::index_type>(Extents::static_extent(0))));
 
    public:
     using extents_type = Extents;
@@ -80,11 +79,10 @@ class layout_blas_packed {
     constexpr explicit(!std::is_convertible_v<OtherExtents, extents_type>)
         mapping(const mapping<OtherExtents>& other) noexcept
         : extents_(other.extents()) {
-      STDLINALG_PRECONDITION(
-          std::in_range<index_type>(other.extents().extent(0)) &&
-          detail::packed_size_representable<index_type>(
-              static_cast<index_type>(other.extents().extent(0))) &&
-          std::cmp_equal(other.extents().extent(0), other.extents().extent(1)));
+      STDLINALG_PRECONDITION(std::in_range<index_type>(other.extents().extent(0)) &&
+                             detail::packed_size_representable<index_type>(
+                                 static_cast<index_type>(other.extents().extent(0))) &&
+                             std::cmp_equal(other.extents().extent(0), other.extents().extent(1)));
     }
 
     constexpr mapping& operator=(const mapping&) noexcept = default;
@@ -140,8 +138,7 @@ class layout_blas_packed {
     }
 
     template <class OtherExtents>
-    friend constexpr bool operator==(const mapping& x,
-                                     const mapping<OtherExtents>& y) noexcept {
+    friend constexpr bool operator==(const mapping& x, const mapping<OtherExtents>& y) noexcept {
       return x.extents() == y.extents();
     }
 

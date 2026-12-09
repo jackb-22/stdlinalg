@@ -30,11 +30,9 @@ struct packed_combo {
   using layout = layout_blas_packed<Triangle, Order>;
 };
 
-using PackedCombos =
-    ::testing::Types<packed_combo<upper_triangle_t, column_major_t>,
-                     packed_combo<upper_triangle_t, row_major_t>,
-                     packed_combo<lower_triangle_t, column_major_t>,
-                     packed_combo<lower_triangle_t, row_major_t>>;
+using PackedCombos = ::testing::Types<
+    packed_combo<upper_triangle_t, column_major_t>, packed_combo<upper_triangle_t, row_major_t>,
+    packed_combo<lower_triangle_t, column_major_t>, packed_combo<lower_triangle_t, row_major_t>>;
 TYPED_TEST_SUITE(PackedLayout, PackedCombos);
 
 struct noexcept_idx {
@@ -95,8 +93,7 @@ TYPED_TEST(PackedLayout, OffsetsMatchBlas) {
         continue;
       }
       int expected = 0;
-      if constexpr (std::is_same_v<Ord, column_major_t> &&
-                    std::is_same_v<Tri, upper_triangle_t>) {
+      if constexpr (std::is_same_v<Ord, column_major_t> && std::is_same_v<Tri, upper_triangle_t>) {
         expected = i + j * (j + 1) / 2;
       } else if constexpr (std::is_same_v<Ord, row_major_t> &&
                            std::is_same_v<Tri, lower_triangle_t>) {
@@ -211,15 +208,15 @@ TYPED_TEST(PackedLayout, MdspanAccessAndConcepts) {
 TYPED_TEST(PackedLayout, TransposedFlipsTags) {
   using Tri = typename TypeParam::triangle;
   using Ord = typename TypeParam::order;
-  using OppTri = std::conditional_t<std::is_same_v<Tri, upper_triangle_t>, lower_triangle_t,
-                                    upper_triangle_t>;
+  using OppTri =
+      std::conditional_t<std::is_same_v<Tri, upper_triangle_t>, lower_triangle_t, upper_triangle_t>;
   using OppOrd =
       std::conditional_t<std::is_same_v<Ord, column_major_t>, row_major_t, column_major_t>;
 
   auto [data, A] = test::make_packed<double, Tri, Ord>(4);
   auto At = transposed(A);
-  static_assert(std::is_same_v<typename decltype(At)::layout_type,
-                               layout_blas_packed<OppTri, OppOrd>>);
+  static_assert(
+      std::is_same_v<typename decltype(At)::layout_type, layout_blas_packed<OppTri, OppOrd>>);
   for (int i = 0; i < 4; i++) {
     for (int j = 0; j < 4; j++) {
       EXPECT_EQ((&At[i, j]), (&A[j, i]));

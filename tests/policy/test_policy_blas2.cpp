@@ -11,7 +11,8 @@
 #include "support/test_support.hpp"
 
 template <class Pol, class M, class V>
-concept can_policy_gemv = requires(Pol p, M m, V v) { stdlinalg::matrix_vector_product(p, m, v, v); };
+concept can_policy_gemv =
+    requires(Pol p, M m, V v) { stdlinalg::matrix_vector_product(p, m, v, v); };
 
 TEST(PolicyBlas2Negative, NonPolicyRejected) {
   using M = std::mdspan<double, std::dextents<int, 2>>;
@@ -136,13 +137,15 @@ TYPED_TEST(PolicyBlas2, AllOverloadsMatchSequential) {
             [&](auto M) { stdlinalg::matrix_rank_1_update_c(X, Y, A, M); });
 
   std::complex<double> alpha{2.0, 1.0};
-  check_mat([&](auto M) { stdlinalg::symmetric_matrix_rank_1_update(p, alpha, X, M, upper_triangle); },
-            [&](auto M) { stdlinalg::symmetric_matrix_rank_1_update(alpha, X, M, upper_triangle); });
+  check_mat(
+      [&](auto M) { stdlinalg::symmetric_matrix_rank_1_update(p, alpha, X, M, upper_triangle); },
+      [&](auto M) { stdlinalg::symmetric_matrix_rank_1_update(alpha, X, M, upper_triangle); });
   check_mat(
       [&](auto M) { stdlinalg::symmetric_matrix_rank_1_update(p, alpha, X, A, M, upper_triangle); },
       [&](auto M) { stdlinalg::symmetric_matrix_rank_1_update(alpha, X, A, M, upper_triangle); });
-  check_mat([&](auto M) { stdlinalg::hermitian_matrix_rank_1_update(p, alpha, X, M, upper_triangle); },
-            [&](auto M) { stdlinalg::hermitian_matrix_rank_1_update(alpha, X, M, upper_triangle); });
+  check_mat(
+      [&](auto M) { stdlinalg::hermitian_matrix_rank_1_update(p, alpha, X, M, upper_triangle); },
+      [&](auto M) { stdlinalg::hermitian_matrix_rank_1_update(alpha, X, M, upper_triangle); });
   check_mat(
       [&](auto M) { stdlinalg::hermitian_matrix_rank_1_update(p, alpha, X, A, M, upper_triangle); },
       [&](auto M) { stdlinalg::hermitian_matrix_rank_1_update(alpha, X, A, M, upper_triangle); });

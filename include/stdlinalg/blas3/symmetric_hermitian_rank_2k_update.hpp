@@ -24,8 +24,7 @@ void sym_her_rank2k(InMat1 A, InMat2 B, OutMat C, Triangle, E... e) {
   static_assert(possibly_multipliable<InMat2, AT, OutMat>());
   static_assert((possibly_addable<OutMat, E, OutMat>() && ...));
   STDLINALG_PRECONDITION(multipliable(A, stdlinalg::transposed(B), C) &&
-                         multipliable(B, stdlinalg::transposed(A), C) &&
-                         (addable(C, e, C) && ...));
+                         multipliable(B, stdlinalg::transposed(A), C) && (addable(C, e, C) && ...));
 
   using IC = typename OutMat::index_type;
   using KA = typename InMat1::index_type;
@@ -35,12 +34,12 @@ void sym_her_rank2k(InMat1 A, InMat2 B, OutMat C, Triangle, E... e) {
   auto update_cell = [&](IC i, IC j) {
     using VA = typename InMat1::value_type;
     using VB = typename InMat2::value_type;
-    using ProdT = std::conditional_t<
-        S == structure::hermitian,
-        decltype(std::declval<VA>() * conj_if_needed(std::declval<VB>()) +
-                 std::declval<VB>() * conj_if_needed(std::declval<VA>())),
-        decltype(std::declval<VA>() * std::declval<VB>() +
-                 std::declval<VB>() * std::declval<VA>())>;
+    using ProdT =
+        std::conditional_t<S == structure::hermitian,
+                           decltype(std::declval<VA>() * conj_if_needed(std::declval<VB>()) +
+                                    std::declval<VB>() * conj_if_needed(std::declval<VA>())),
+                           decltype(std::declval<VA>() * std::declval<VB>() +
+                                    std::declval<VB>() * std::declval<VA>())>;
     ProdT acc{};
     for (KA k = 0; k < k_dim; k++) {
       if constexpr (S == structure::hermitian) {

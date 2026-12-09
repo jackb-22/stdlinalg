@@ -32,7 +32,8 @@ void check(int n, int k, auto t) {
   auto [c_buf, C] = test::make<T, CLayout>(std::dextents<int, 2>(n, n), 4);
   test::poison_unused(E, t, stdlinalg::explicit_diagonal);
 
-  auto full_e = test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
+  auto full_e =
+      test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
   std::vector<T> r_over(static_cast<std::size_t>(n * n)), r_upd(static_cast<std::size_t>(n * n));
   std::mdspan<T, std::dextents<int, 2>> RO(r_over.data(), n, n), RU(r_upd.data(), n, n);
   for (int i = 0; i < n; i++) {

@@ -114,8 +114,7 @@ setup_givens_rotation_result<std::complex<Real>> setup_givens_rotation(
     const Real f2 = abssq(f);
     const Real g2 = abssq(g);
     const Real h2 = f2 + g2;
-    const Real d =
-        (f2 > rtmin && h2 < rtmax) ? std::sqrt(f2 * h2) : std::sqrt(f2) * std::sqrt(h2);
+    const Real d = (f2 > rtmin && h2 < rtmax) ? std::sqrt(f2 * h2) : std::sqrt(f2) * std::sqrt(h2);
     const Real p = Real(1) / d;
     return {f2 * p, std::conj(g) * (f * p), f * (h2 * p)};
   }
@@ -144,14 +143,12 @@ setup_givens_rotation_result<std::complex<Real>> setup_givens_rotation(
   return {(f2 * p) * w, std::conj(gs) * (fs * p), (fs * (h2 * p)) * u};
 }
 
-template <detail::inout_vector InOutVec1, detail::inout_vector InOutVec2,
-          detail::givens_real Real>
+template <detail::inout_vector InOutVec1, detail::inout_vector InOutVec2, detail::givens_real Real>
 void apply_givens_rotation(InOutVec1 x, InOutVec2 y, Real c, Real s) {
   detail::apply_givens_impl(x, y, c, s, Real(-s));
 }
 
-template <detail::inout_vector InOutVec1, detail::inout_vector InOutVec2,
-          detail::givens_real Real>
+template <detail::inout_vector InOutVec1, detail::inout_vector InOutVec2, detail::givens_real Real>
 void apply_givens_rotation(InOutVec1 x, InOutVec2 y, Real c, std::complex<Real> s) {
   detail::apply_givens_impl(x, y, c, s, -std::conj(s));
 }
