@@ -2,9 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <limits>
+#include <type_traits>
 
 namespace stdlinalg::detail {
+
+// The norms' Mandates: value types must be floating-point or a specialization of complex
+template <class T>
+constexpr bool floating_or_complex = std::is_floating_point_v<T>;
+
+template <class T>
+constexpr bool floating_or_complex<std::complex<T>> = true;
 
 // Blue's algorithm, as in reference BLAS xNRM2 (Anderson, ACM TOMS 43(3), 2017)
 template <class T>
