@@ -63,6 +63,10 @@ Every issue names its files. Most PRs touch only those files, so merge conflicts
   a missing `)` in the example in `[linalg.conj.conjugated]`, a missing `)` in the definition of
   `T` in `[linalg.algs.blas1.matonenorm]` and `[linalg.algs.blas1.matinfnorm]`, and the
   indentation of `setup_givens_rotation_result` in `[linalg.syn]`.
+- **Known defect in N5054, still in the current draft.** Three of the four *Complexity* clauses in
+  `[linalg.algs.blas3.trsm]` and `[linalg.algs.blas3.inplacetrsm]` cannot be met: the not-in-place
+  left solve says O(n·m²), and both in-place solves say O(n³), where A is n×n and B has m columns.
+  We implement the true bound, O(n²·m), which the right not-in-place clause states correctly.
 - **Enforce the spec's clauses.** *Constraints* are `requires` clauses. *Mandates* are
   `static_assert`s. *Preconditions* are `STDLINALG_PRECONDITION(...)` checks.
 - **Test thoroughly.** Use `float`, `double` and `std::complex<double>`, static and dynamic extents,
