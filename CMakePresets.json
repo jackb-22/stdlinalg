@@ -46,6 +46,12 @@
       "displayName": "CI (Release, warnings as errors)",
       "inherits": "release",
       "cacheVariables": { "STDLINALG_WARNINGS_AS_ERRORS": "ON" }
+    },
+    {
+      "name": "bench",
+      "displayName": "Benchmarks (Release, no tests)",
+      "inherits": "release",
+      "cacheVariables": { "STDLINALG_BUILD_TESTS": "OFF", "STDLINALG_BUILD_BENCHMARKS": "ON" }
     }
   ],
   "buildPresets": [
@@ -54,7 +60,8 @@
     { "name": "release", "configurePreset": "release" },
     { "name": "ci", "configurePreset": "ci" },
     { "name": "ci-sanitize", "configurePreset": "ci-sanitize" },
-    { "name": "ci-release", "configurePreset": "ci-release" }
+    { "name": "ci-release", "configurePreset": "ci-release" },
+    { "name": "bench", "configurePreset": "bench" }
   ],
   "testPresets": [
     {
