@@ -1,12 +1,13 @@
 #pragma once
 
+#include <stdlinalg/detail/mdspan.hpp>
+
 #include <cmath>
 #include <complex>
 #include <concepts>
 #include <cstddef>
 #include <cstdlib>
 #include <execution>
-#include <mdspan>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -148,7 +149,8 @@ template <class T>
 constexpr bool is_mdspan = false;
 
 template <class ElementType, class Extents, class Layout, class Accessor>
-constexpr bool is_mdspan<std::mdspan<ElementType, Extents, Layout, Accessor>> = true;
+constexpr bool is_mdspan<stdlinalg::detail::mds::mdspan<ElementType, Extents, Layout, Accessor>> =
+    true;
 
 template <class T>
 concept in_vector = is_mdspan<T> && T::rank() == 1;
@@ -209,13 +211,13 @@ template <class T>
 constexpr bool is_extents = false;
 
 template <class I, std::size_t... E>
-constexpr bool is_extents<std::extents<I, E...>> = true;
+constexpr bool is_extents<stdlinalg::detail::mds::extents<I, E...>> = true;
 
 template <class MDS1, class MDS2>
   requires(is_mdspan<MDS1> && is_mdspan<MDS2>)
 constexpr bool compatible_static_extents(std::size_t r1, std::size_t r2) {
-  return MDS1::static_extent(r1) == std::dynamic_extent ||
-         MDS2::static_extent(r2) == std::dynamic_extent ||
+  return MDS1::static_extent(r1) == stdlinalg::detail::mds::dynamic_extent ||
+         MDS2::static_extent(r2) == stdlinalg::detail::mds::dynamic_extent ||
          MDS1::static_extent(r1) == MDS2::static_extent(r2);
 }
 

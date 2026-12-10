@@ -3,8 +3,8 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
-#include <mdspan>
 #include <type_traits>
 
 namespace stdlinalg {
@@ -17,7 +17,7 @@ template <class InMat, class InVec, class OutVec, class... Y>
 void gemv(InMat A, InVec x, OutVec z, Y... y) {
   using I = typename InMat::index_type;
   using T = typename OutVec::value_type;
-  if constexpr (std::is_same_v<typename InMat::layout_type, std::layout_left>) {
+  if constexpr (std::is_same_v<typename InMat::layout_type, stdlinalg::detail::mds::layout_left>) {
     for (I i = 0; i < A.extent(0); i++) {
       T s{};
       ((s = y[i]), ...);
@@ -26,7 +26,7 @@ void gemv(InMat A, InVec x, OutVec z, Y... y) {
     for (I j = 0; j < A.extent(1); j++) {
       typename InVec::value_type xj = x[j];
       for (I i = 0; i < A.extent(0); i++) {
-        z[i] += A[i, j] * xj;
+        z[i] += stdlinalg::detail::at(A, i, j) * xj;
       }
     }
   } else {
@@ -34,7 +34,7 @@ void gemv(InMat A, InVec x, OutVec z, Y... y) {
       T s{};
       ((s = y[i]), ...);
       for (I j = 0; j < A.extent(1); j++) {
-        s += A[i, j] * x[j];
+        s += stdlinalg::detail::at(A, i, j) * x[j];
       }
       z[i] = s;
     }

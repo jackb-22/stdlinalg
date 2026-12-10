@@ -1,6 +1,6 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
-#include <mdspan>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -26,8 +26,9 @@ TYPED_TEST_SUITE(Trmm, test::ValueTypes);
 
 template <bool Right, class T, class TLayout, class MLayout>
 void check(int n, int m, auto t, auto d) {
-  auto a_ext = std::dextents<int, 2>(n, n);
-  auto b_ext = Right ? std::dextents<int, 2>(m, n) : std::dextents<int, 2>(n, m);
+  auto a_ext = stdlinalg::detail::mds::dextents<int, 2>(n, n);
+  auto b_ext = Right ? stdlinalg::detail::mds::dextents<int, 2>(m, n)
+                     : stdlinalg::detail::mds::dextents<int, 2>(n, m);
   auto [a_buf, A] = test::make<T, TLayout>(a_ext, 1);
   auto [b_buf, B] = test::make<T, MLayout>(b_ext, 2);
   auto [e_buf, E] = test::make<T, MLayout>(b_ext, 3);
@@ -35,7 +36,7 @@ void check(int n, int m, auto t, auto d) {
   test::poison_unused(A, t, d);
 
   auto full_a = test::dense(A, t, test::matrix_kind::triangular, d);
-  auto [r_buf, R] = test::make<T, std::layout_right>(b_ext, 0);
+  auto [r_buf, R] = test::make<T, stdlinalg::detail::mds::layout_right>(b_ext, 0);
   if constexpr (Right) {
     test::ref_gemm(B, full_a.view, R);
   } else {
@@ -59,7 +60,7 @@ void check(int n, int m, auto t, auto d) {
 
   for (int i = 0; i < b_ext.extent(0); i++) {
     for (int j = 0; j < b_ext.extent(1); j++) {
-      R[i, j] += E[i, j];
+      stdlinalg::detail::at(R, i, j) += stdlinalg::detail::at(E, i, j);
     }
   }
   if constexpr (Right) {
@@ -80,19 +81,19 @@ void check(int n, int m, auto t, auto d) {
 TYPED_TEST(Trmm, MatchesReference) {
   for (int n : {0, 1, 4}) {
     int m = (n == 0) ? 3 : 3;
-    check<false, TypeParam, std::layout_left, std::layout_left>(n, m, upper_triangle,
-                                                                explicit_diagonal);
-    check<false, TypeParam, std::layout_right, std::layout_right>(n, m, lower_triangle,
-                                                                  implicit_unit_diagonal);
-    check<true, TypeParam, std::layout_stride, std::layout_left>(n, m, lower_triangle,
-                                                                 explicit_diagonal);
-    check<true, TypeParam, std::layout_left, std::layout_right>(n, m, upper_triangle,
-                                                                implicit_unit_diagonal);
+    check<false, TypeParam, stdlinalg::detail::mds::layout_left,
+          stdlinalg::detail::mds::layout_left>(n, m, upper_triangle, explicit_diagonal);
+    check<false, TypeParam, stdlinalg::detail::mds::layout_right,
+          stdlinalg::detail::mds::layout_right>(n, m, lower_triangle, implicit_unit_diagonal);
+    check<true, TypeParam, stdlinalg::detail::mds::layout_stride,
+          stdlinalg::detail::mds::layout_left>(n, m, lower_triangle, explicit_diagonal);
+    check<true, TypeParam, stdlinalg::detail::mds::layout_left,
+          stdlinalg::detail::mds::layout_right>(n, m, upper_triangle, implicit_unit_diagonal);
 
     check<false, TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>,
-          std::layout_right>(n, m, upper_triangle, implicit_unit_diagonal);
-    check<true, TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>, std::layout_left>(
-        n, m, lower_triangle, explicit_diagonal);
+          stdlinalg::detail::mds::layout_right>(n, m, upper_triangle, implicit_unit_diagonal);
+    check<true, TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>,
+          stdlinalg::detail::mds::layout_left>(n, m, lower_triangle, explicit_diagonal);
   }
 }
 
@@ -100,17 +101,22 @@ TEST(TrmmExtra, KeepsProductOrderMat2) {
   using test::mat2;
   for (int side : {0, 1}) {
     std::vector<mat2> a(16), b(12), r(12);
-    std::mdspan<mat2, std::dextents<int, 2>> A(a.data(), 4, 4);
+    stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<int, 2>> A(a.data(), 4,
+                                                                                     4);
     test::fill_mat2(A, 1);
     auto full = test::dense(A, upper_triangle, test::matrix_kind::triangular, explicit_diagonal);
     if (side == 0) {
-      std::mdspan<mat2, std::dextents<int, 2>> B(b.data(), 4, 3), R(r.data(), 4, 3);
+      stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<int, 2>> B(b.data(), 4,
+                                                                                       3),
+          R(r.data(), 4, 3);
       test::fill_mat2(B, 2);
       test::ref_gemm(full.view, B, R);
       triangular_matrix_left_product(A, upper_triangle, explicit_diagonal, B);
       EXPECT_EQ(b, r);
     } else {
-      std::mdspan<mat2, std::dextents<int, 2>> B(b.data(), 3, 4), R(r.data(), 3, 4);
+      stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<int, 2>> B(b.data(), 3,
+                                                                                       4),
+          R(r.data(), 3, 4);
       test::fill_mat2(B, 2);
       test::ref_gemm(B, full.view, R);
       triangular_matrix_right_product(A, upper_triangle, explicit_diagonal, B);
@@ -120,9 +126,9 @@ TEST(TrmmExtra, KeepsProductOrderMat2) {
 }
 
 TEST(TrmmDeath, InvalidExtents) {
-  auto [a34, A34] = test::make<double>(std::dextents<int, 2>(3, 4));
-  auto [a33, A33] = test::make<double>(std::dextents<int, 2>(3, 3));
-  auto [c44, C44] = test::make<double>(std::dextents<int, 2>(4, 4));
+  auto [a34, A34] = test::make<double>(stdlinalg::detail::mds::dextents<int, 2>(3, 4));
+  auto [a33, A33] = test::make<double>(stdlinalg::detail::mds::dextents<int, 2>(3, 3));
+  auto [c44, C44] = test::make<double>(stdlinalg::detail::mds::dextents<int, 2>(4, 4));
   EXPECT_PRECONDITION_DEATH(
       triangular_matrix_left_product(A34, upper_triangle, explicit_diagonal, C44));
   EXPECT_PRECONDITION_DEATH(

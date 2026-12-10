@@ -1,9 +1,9 @@
 #pragma once
 
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/transposed.hpp>
 
-#include <mdspan>
 #include <type_traits>
 
 namespace stdlinalg {
@@ -16,12 +16,13 @@ void scale(Scalar alpha, InOutObj x) {
     for (I i = 0; i < x.extent(0); i++) {
       x[i] = alpha * x[i];
     }
-  } else if constexpr (std::is_same_v<typename InOutObj::layout_type, std::layout_left>) {
+  } else if constexpr (std::is_same_v<typename InOutObj::layout_type,
+                                      stdlinalg::detail::mds::layout_left>) {
     stdlinalg::scale(alpha, stdlinalg::transposed(x));
   } else {
     for (I i = 0; i < x.extent(0); i++) {
       for (I j = 0; j < x.extent(1); j++) {
-        x[i, j] = alpha * x[i, j];
+        stdlinalg::detail::at(x, i, j) = alpha * stdlinalg::detail::at(x, i, j);
       }
     }
   }

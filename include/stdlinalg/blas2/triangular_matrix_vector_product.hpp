@@ -3,9 +3,9 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -29,7 +29,8 @@ void trmv(InMat A, Triangle, DiagonalStorage, InVec x, OutVec z, Y... y) {
 
   using I = typename InMat::index_type;
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
-  constexpr bool by_column = std::is_same_v<typename InMat::layout_type, std::layout_left>;
+  constexpr bool by_column =
+      std::is_same_v<typename InMat::layout_type, stdlinalg::detail::mds::layout_left>;
   I n = A.extent(0);
   for (I k = 0; k < n; k++) {
     I i = lower ? I(n - 1 - k) : k;
@@ -39,15 +40,15 @@ void trmv(InMat A, Triangle, DiagonalStorage, InVec x, OutVec z, Y... y) {
     if constexpr (std::is_same_v<DiagonalStorage, implicit_unit_diagonal_t>) {
       s += xi;
     } else {
-      s += A[i, i] * xi;
+      s += stdlinalg::detail::at(A, i, i) * xi;
     }
     if constexpr (by_column) {
       for (I j = lower ? i + 1 : 0; j < (lower ? n : i); j++) {
-        z[j] += A[j, i] * xi;
+        z[j] += stdlinalg::detail::at(A, j, i) * xi;
       }
     } else {
       for (I j = lower ? 0 : i + 1; j < (lower ? i : n); j++) {
-        s += A[i, j] * x[j];
+        s += stdlinalg::detail::at(A, i, j) * x[j];
       }
     }
     z[i] = s;

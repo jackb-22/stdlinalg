@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 
@@ -39,16 +40,16 @@ void sym_her_rank1(Scalar alpha, InVec x, OutMat A, Triangle, E... e) {
           if constexpr (sizeof...(E) == 0) {
             return prod;
           } else {
-            return (..., (real_if_needed(e[i, i]) + prod));
+            return (..., (real_if_needed(stdlinalg::detail::at(e, i, i)) + prod));
           }
         }();
         store_herm_diag(A, i, val);
       } else {
         auto prod = a * x[i] * x[i];
         if constexpr (sizeof...(E) == 0) {
-          A[i, i] = prod;
+          stdlinalg::detail::at(A, i, i) = prod;
         } else {
-          ((A[i, i] = e[i, i] + prod), ...);
+          ((stdlinalg::detail::at(A, i, i) = stdlinalg::detail::at(e, i, i) + prod), ...);
         }
       }
     } else {
@@ -61,9 +62,9 @@ void sym_her_rank1(Scalar alpha, InVec x, OutMat A, Triangle, E... e) {
       }();
       auto prod = a * x[i] * yj;
       if constexpr (sizeof...(E) == 0) {
-        A[i, j] = prod;
+        stdlinalg::detail::at(A, i, j) = prod;
       } else {
-        ((A[i, j] = e[i, j] + prod), ...);
+        ((stdlinalg::detail::at(A, i, j) = stdlinalg::detail::at(e, i, j) + prod), ...);
       }
     }
   };
