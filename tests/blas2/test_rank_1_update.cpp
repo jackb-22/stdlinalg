@@ -122,8 +122,8 @@ TEST(Rank1Extra, KeepsProductOrderMat2) {
 TEST(Rank1Extra, AdlNotHijacked) {
   user::hijacks = 0;
   std::vector<double> x{1, 2}, y{3, 4}, a(4);
-  user::VR X(x.data(), 2), Y(y.data(), 2);
-  user::MR A(a.data(), 2, 2);
+  auto X = user::make_view<user::VR>(x.data(), 2), Y = user::make_view<user::VR>(y.data(), 2);
+  auto A = user::make_view<user::MR>(a.data(), 2, 2);
   matrix_rank_1_update_c(X, Y, A);
   EXPECT_EQ(user::hijacks, 0);
   EXPECT_DOUBLE_EQ((A[1, 1]), 8.0);

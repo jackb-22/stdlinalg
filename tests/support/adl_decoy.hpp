@@ -33,6 +33,17 @@ using VR = std::mdspan<double, std::dextents<int, 1>, std::layout_right, acc<dou
 using MR = std::mdspan<double, std::dextents<int, 2>, std::layout_right, acc<double>>;
 using ML = std::mdspan<double, std::dextents<int, 2>, std::layout_left, acc<double>>;
 
+// Builds a view from an explicit accessor. MSVC 19.52's <mdspan> stores the empty acc with
+// [[msvc::no_unique_address]], and in some translation units the constructors that create the
+// accessor themselves, such as View(p, 2, 2), write a byte over the start of the mapping: an
+// extent of 258 reads back as 256, and one of 2 as 0, so the algorithm silently does nothing.
+// The (pointer, mapping, accessor) constructor is not affected.
+template <class View, class... Extents>
+View make_view(typename View::data_handle_type p, Extents... e) {
+  return View(p, typename View::mapping_type(typename View::extents_type(e...)),
+              typename View::accessor_type());
+}
+
 inline void add(MR x, MR y, MR z) {
   ++hijacks;
   stdlinalg::add(x, y, z);
