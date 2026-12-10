@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/precision.hpp>
@@ -41,6 +42,18 @@ template <detail::in_matrix InMat>
 auto matrix_one_norm(InMat A) {
   using T = decltype(detail::abs_if_needed(std::declval<typename InMat::value_type>()));
   return stdlinalg::matrix_one_norm(A, T{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat, detail::scalar Scalar>
+Scalar matrix_one_norm(ExecutionPolicy&& exec, InMat A, Scalar init) {
+  (void)exec;
+  return stdlinalg::matrix_one_norm(A, init);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat>
+auto matrix_one_norm(ExecutionPolicy&& exec, InMat A) {
+  using T = decltype(detail::abs_if_needed(std::declval<typename InMat::value_type>()));
+  return stdlinalg::matrix_one_norm(std::forward<ExecutionPolicy>(exec), A, T{});
 }
 
 }  // namespace stdlinalg

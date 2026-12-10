@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdlinalg/conjugated.hpp>
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/precision.hpp>
@@ -44,6 +45,36 @@ auto dotc(InVec1 v1, InVec2 v2) {
   using T = decltype(detail::conj_if_needed(std::declval<typename InVec1::value_type>()) *
                      std::declval<typename InVec2::value_type>());
   return stdlinalg::dotc(v1, v2, T{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2, detail::scalar Scalar>
+Scalar dot(ExecutionPolicy&& exec, InVec1 v1, InVec2 v2, Scalar init) {
+  (void)exec;
+  return stdlinalg::dot(v1, v2, init);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2>
+auto dot(ExecutionPolicy&& exec, InVec1 v1, InVec2 v2) {
+  using T = decltype(std::declval<typename InVec1::value_type>() *
+                     std::declval<typename InVec2::value_type>());
+  return stdlinalg::dot(std::forward<ExecutionPolicy>(exec), v1, v2, T{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2, detail::scalar Scalar>
+Scalar dotc(ExecutionPolicy&& exec, InVec1 v1, InVec2 v2, Scalar init) {
+  (void)exec;
+  return stdlinalg::dotc(v1, v2, init);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec1,
+          detail::in_vector InVec2>
+auto dotc(ExecutionPolicy&& exec, InVec1 v1, InVec2 v2) {
+  using T = decltype(detail::conj_if_needed(std::declval<typename InVec1::value_type>()) *
+                     std::declval<typename InVec2::value_type>());
+  return stdlinalg::dotc(std::forward<ExecutionPolicy>(exec), v1, v2, T{});
 }
 
 }  // namespace stdlinalg

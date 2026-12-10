@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/sum_of_squares.hpp>
@@ -45,6 +46,19 @@ template <detail::in_matrix InMat>
 auto matrix_frob_norm(InMat A) {
   using Abs = decltype(detail::abs_if_needed(std::declval<typename InMat::value_type>()));
   return matrix_frob_norm(A, decltype(std::declval<Abs>() * std::declval<Abs>()){});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat, detail::scalar Scalar>
+Scalar matrix_frob_norm(ExecutionPolicy&& exec, InMat A, Scalar init) {
+  (void)exec;
+  return stdlinalg::matrix_frob_norm(A, init);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat>
+auto matrix_frob_norm(ExecutionPolicy&& exec, InMat A) {
+  using Abs = decltype(detail::abs_if_needed(std::declval<typename InMat::value_type>()));
+  return stdlinalg::matrix_frob_norm(std::forward<ExecutionPolicy>(exec), A,
+                                     decltype(std::declval<Abs>() * std::declval<Abs>()){});
 }
 
 }  // namespace stdlinalg

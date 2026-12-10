@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 
@@ -150,6 +151,21 @@ void apply_givens_rotation(InOutVec1 x, InOutVec2 y, Real c, Real s) {
 template <detail::inout_vector InOutVec1, detail::inout_vector InOutVec2, detail::givens_real Real>
 void apply_givens_rotation(InOutVec1 x, InOutVec2 y, Real c, std::complex<Real> s) {
   detail::apply_givens_impl(x, y, c, s, -std::conj(s));
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::inout_vector InOutVec1,
+          detail::inout_vector InOutVec2, detail::givens_real Real>
+void apply_givens_rotation(ExecutionPolicy&& exec, InOutVec1 x, InOutVec2 y, Real c, Real s) {
+  (void)exec;
+  stdlinalg::apply_givens_rotation(x, y, c, s);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::inout_vector InOutVec1,
+          detail::inout_vector InOutVec2, detail::givens_real Real>
+void apply_givens_rotation(ExecutionPolicy&& exec, InOutVec1 x, InOutVec2 y, Real c,
+                           std::complex<Real> s) {
+  (void)exec;
+  stdlinalg::apply_givens_rotation(x, y, c, s);
 }
 
 }  // namespace stdlinalg

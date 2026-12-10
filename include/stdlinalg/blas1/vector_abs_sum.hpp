@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/precision.hpp>
 
@@ -34,6 +35,18 @@ Scalar vector_abs_sum(InVec v, Scalar init) {
 template <detail::in_vector InVec>
 auto vector_abs_sum(InVec v) {
   return stdlinalg::vector_abs_sum(v, typename InVec::value_type{});
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec, detail::scalar Scalar>
+Scalar vector_abs_sum(ExecutionPolicy&& exec, InVec v, Scalar init) {
+  (void)exec;
+  return stdlinalg::vector_abs_sum(v, init);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_vector InVec>
+auto vector_abs_sum(ExecutionPolicy&& exec, InVec v) {
+  return stdlinalg::vector_abs_sum(std::forward<ExecutionPolicy>(exec), v,
+                                   typename InVec::value_type{});
 }
 
 }  // namespace stdlinalg
