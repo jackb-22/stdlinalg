@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdlinalg/detail/mdspan.hpp>
+
 #include <concepts>
 #include <cstddef>
 #include <type_traits>
@@ -38,8 +40,8 @@ concept accessor_policy =
     !std::is_array_v<typename A::element_type> && nothrow_movable<typename A::data_handle_type> &&
     // A sub-view's accessor can be made from this one and reads the same element type. This only
     // looks one level down: requiring offset_policy to satisfy accessor_policy in turn would
-    // recurse forever, because for most accessors (std::default_accessor included) the
-    // offset_policy is the accessor itself.
+    // recurse forever, because for most accessors (stdlinalg::detail::mds::default_accessor
+    // included) the offset_policy is the accessor itself.
     std::is_constructible_v<typename A::offset_policy, const A&> &&
     std::is_same_v<typename A::offset_policy::element_type, typename A::element_type> &&
     // Reading element i and stepping to element i work on a const accessor and return exactly
