@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/mdspan.hpp>
@@ -115,6 +116,40 @@ template <detail::scalar Scalar, detail::in_matrix InMat1, detail::in_matrix InM
           detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
 void hermitian_matrix_rank_k_update(Scalar alpha, InMat1 A, InMat2 E, OutMat C, Triangle t) {
   detail::sym_her_rankk<detail::structure::hermitian>(alpha, A, C, t, E);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::scalar Scalar, detail::in_matrix InMat,
+          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+void symmetric_matrix_rank_k_update(ExecutionPolicy&& exec, Scalar alpha, InMat A, OutMat C,
+                                    Triangle t) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_rank_k_update(alpha, A, C, t);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::scalar Scalar, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
+void symmetric_matrix_rank_k_update(ExecutionPolicy&& exec, Scalar alpha, InMat1 A, InMat2 E,
+                                    OutMat C, Triangle t) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_rank_k_update(alpha, A, E, C, t);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::scalar Scalar, detail::in_matrix InMat,
+          detail::possibly_packed_out_matrix OutMat, detail::triangle Triangle>
+void hermitian_matrix_rank_k_update(ExecutionPolicy&& exec, Scalar alpha, InMat A, OutMat C,
+                                    Triangle t) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_rank_k_update(alpha, A, C, t);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::scalar Scalar, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::possibly_packed_out_matrix OutMat,
+          detail::triangle Triangle>
+void hermitian_matrix_rank_k_update(ExecutionPolicy&& exec, Scalar alpha, InMat1 A, InMat2 E,
+                                    OutMat C, Triangle t) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_rank_k_update(alpha, A, E, C, t);
 }
 
 }  // namespace stdlinalg

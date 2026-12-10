@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/mdspan.hpp>
@@ -68,6 +69,20 @@ void matrix_product(InMat1 A, InMat2 B, InMat3 E, OutMat C) {
   static_assert(detail::possibly_addable<InMat3, InMat3, OutMat>());
   STDLINALG_PRECONDITION(detail::multipliable(A, B, C) && detail::addable(E, E, C));
   detail::gemm(A, B, C, E);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::out_matrix OutMat>
+void matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, OutMat C) {
+  (void)exec;
+  stdlinalg::matrix_product(A, B, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::in_matrix InMat3, detail::out_matrix OutMat>
+void matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, InMat3 E, OutMat C) {
+  (void)exec;
+  stdlinalg::matrix_product(A, B, E, C);
 }
 
 }  // namespace stdlinalg

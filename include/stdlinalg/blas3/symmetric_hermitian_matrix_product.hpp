@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
 #include <stdlinalg/detail/mdspan.hpp>
@@ -120,6 +121,70 @@ template <detail::in_matrix InMat1, detail::in_matrix InMat2, detail::triangle T
           detail::in_matrix InMat3, detail::out_matrix OutMat>
 void hermitian_matrix_product(InMat1 A, InMat2 B, Triangle t, InMat3 E, OutMat C) {
   detail::xxmm<true, detail::structure::hermitian>(A, B, t, C, E);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::in_matrix InMat2, detail::out_matrix OutMat>
+void symmetric_matrix_product(ExecutionPolicy&& exec, InMat1 A, Triangle t, InMat2 B, OutMat C) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_product(A, t, B, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::triangle Triangle, detail::out_matrix OutMat>
+void symmetric_matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, Triangle t, OutMat C) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_product(A, B, t, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::in_matrix InMat2, detail::in_matrix InMat3,
+          detail::out_matrix OutMat>
+void symmetric_matrix_product(ExecutionPolicy&& exec, InMat1 A, Triangle t, InMat2 B, InMat3 E,
+                              OutMat C) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_product(A, t, B, E, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::triangle Triangle, detail::in_matrix InMat3,
+          detail::out_matrix OutMat>
+void symmetric_matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, Triangle t, InMat3 E,
+                              OutMat C) {
+  (void)exec;
+  stdlinalg::symmetric_matrix_product(A, B, t, E, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::in_matrix InMat2, detail::out_matrix OutMat>
+void hermitian_matrix_product(ExecutionPolicy&& exec, InMat1 A, Triangle t, InMat2 B, OutMat C) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_product(A, t, B, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::triangle Triangle, detail::out_matrix OutMat>
+void hermitian_matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, Triangle t, OutMat C) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_product(A, B, t, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::triangle Triangle, detail::in_matrix InMat2, detail::in_matrix InMat3,
+          detail::out_matrix OutMat>
+void hermitian_matrix_product(ExecutionPolicy&& exec, InMat1 A, Triangle t, InMat2 B, InMat3 E,
+                              OutMat C) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_product(A, t, B, E, C);
+}
+
+template <detail::execution_policy ExecutionPolicy, detail::in_matrix InMat1,
+          detail::in_matrix InMat2, detail::triangle Triangle, detail::in_matrix InMat3,
+          detail::out_matrix OutMat>
+void hermitian_matrix_product(ExecutionPolicy&& exec, InMat1 A, InMat2 B, Triangle t, InMat3 E,
+                              OutMat C) {
+  (void)exec;
+  stdlinalg::hermitian_matrix_product(A, B, t, E, C);
 }
 
 }  // namespace stdlinalg

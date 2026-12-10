@@ -40,6 +40,12 @@ cmake --workflow --preset dev      # configure + build + test (Debug, ASan/UBSan
 
 Other presets: `debug`, `release`. Run `cmake --list-presets` to see them all.
 
+## Execution policies
+
+The bundled library accepts standard execution policies on the BLAS algorithms. These overloads
+currently use the sequential implementation, including when passed `std::execution::par`. They
+do not require a parallel backend or a TBB dependency.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). In short: pick an issue, branch, open a PR, get one review,
