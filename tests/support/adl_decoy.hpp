@@ -93,6 +93,10 @@ inline void triangular_matrix_matrix_right_solve(MR A, stdlinalg::lower_triangle
 inline double vector_abs_sum(VR v, double init) {
   ++hijacks;
   return stdlinalg::vector_abs_sum(v, init);
-}
+
+  inline double matrix_one_norm(MR a, double init) {
+    ++hijacks;
+    return stdlinalg::matrix_one_norm(a, init);
+  }
 
 }  // namespace user
