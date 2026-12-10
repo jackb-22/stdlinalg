@@ -21,7 +21,6 @@
 namespace test {
 
 using ValueTypes = ::testing::Types<float, double, std::complex<float>, std::complex<double>>;
-using IntegralTypes = ::testing::Types<int, unsigned, short>;
 
 #if defined(__cpp_lib_execution)
 template <class P>
@@ -200,13 +199,6 @@ bool outside_unchanged(A a, Triangle, T val) {
       }
     }
     return true;
-  }
-}
-
-template <class A>
-void force_real_diagonal(A a) {
-  for (typename A::index_type i = 0; i < a.extent(0); i++) {
-    a[i, i] = stdlinalg::detail::real_if_needed(a[i, i]);
   }
 }
 
