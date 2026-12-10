@@ -15,23 +15,13 @@ template <class T>
 class Trsv : public ::testing::Test {};
 TYPED_TEST_SUITE(Trsv, test::ValueTypes);
 
-template <class A>
-void condition(A a) {
-  using T = typename A::value_type;
-  for (int i = 0; i < a.extent(0); i++) {
-    for (int j = 0; j < a.extent(1); j++) {
-      a[i, j] = i == j ? a[i, j] + T(2) : a[i, j] / test::real_t<T>(a.extent(0));
-    }
-  }
-}
-
 template <class T, class Layout, class Extents>
 void check(Extents e, auto t, auto d) {
   int n = int(e.extent(0));
   auto [a, A] = test::make<T, Layout>(e, 1);
   auto [b, B] = test::make<T, std::layout_stride>(std::dextents<int, 1>(n), 2);
   auto [x, X] = test::make<T>(std::dextents<int, 1>(n), 3);
-  condition(A);
+  test::condition(A);
   test::poison_unused(A, t, d);
 
   triangular_matrix_vector_solve(A, t, d, B, X);
@@ -65,6 +55,19 @@ TYPED_TEST(Trsv, MultipliesBack) {
   check_all<TypeParam>(std::extents<int, 4, 4>{});
   check_all<TypeParam>(std::dextents<int, 2>(1, 1));
   check_all<TypeParam>(std::dextents<int, 2>(0, 0));
+}
+
+TYPED_TEST(Trsv, PackedLayouts) {
+  test::for_each_packed_layout([](auto t, auto layout) {
+    auto diagonals = [&](auto e) {
+      check<TypeParam, decltype(layout)>(e, t, stdlinalg::explicit_diagonal);
+      check<TypeParam, decltype(layout)>(e, t, stdlinalg::implicit_unit_diagonal);
+    };
+    diagonals(std::dextents<int, 2>(5, 5));
+    diagonals(std::extents<int, 4, 4>{});
+    diagonals(std::dextents<int, 2>(1, 1));
+    diagonals(std::dextents<int, 2>(0, 0));
+  });
 }
 
 TEST(Trsv, UsesTheGivenDivide) {

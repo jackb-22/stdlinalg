@@ -81,6 +81,19 @@ TYPED_TEST(Trmv, MatchesReference) {
   check_all<TypeParam>(std::dextents<int, 2>(0, 0));
 }
 
+TYPED_TEST(Trmv, PackedLayouts) {
+  test::for_each_packed_layout([](auto t, auto layout) {
+    auto diagonals = [&](auto e) {
+      check<TypeParam, decltype(layout)>(e, t, stdlinalg::explicit_diagonal);
+      check<TypeParam, decltype(layout)>(e, t, stdlinalg::implicit_unit_diagonal);
+    };
+    diagonals(std::dextents<int, 2>(5, 5));
+    diagonals(std::extents<int, 4, 4>{});
+    diagonals(std::dextents<int, 2>(1, 1));
+    diagonals(std::dextents<int, 2>(0, 0));
+  });
+}
+
 template <class Layout>
 void check_order(auto t, auto d) {
   using test::mat2;

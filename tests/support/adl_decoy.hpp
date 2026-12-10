@@ -90,4 +90,14 @@ inline void triangular_matrix_matrix_right_solve(MR A, stdlinalg::lower_triangle
   stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, div);
 }
 
+inline void matrix_rank_1_update(VR x, VR y, MR A) {
+  ++hijacks;
+  stdlinalg::matrix_rank_1_update(x, y, A);
+}
+
+inline auto conjugated(VR y) {
+  ++hijacks;
+  return stdlinalg::conjugated(y);
+}
+
 }  // namespace user

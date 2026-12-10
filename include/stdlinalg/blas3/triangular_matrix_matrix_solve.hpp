@@ -51,7 +51,7 @@ void trsm(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat X, BinaryDiv
     }
   } else {
     for (I k = 0; k < m; k++) {
-      trsv<typename OutMat::value_type, Right>(
+      detail::trsv<typename OutMat::value_type, Right>(
           A, t, d, [&](auto i) { return B[i, k]; },
           [&](auto i) -> decltype(auto) { return X[i, k]; }, divide);
     }
@@ -64,7 +64,8 @@ template <class InMat1, class Triangle, class DiagonalStorage, class InMat2, cla
 void trsm_right(InMat1 A, Triangle, DiagonalStorage d, InMat2 B, OutMat X, BinaryDivideOp divide) {
   using Opposite = std::conditional_t<std::is_same_v<Triangle, upper_triangle_t>, lower_triangle_t,
                                       upper_triangle_t>;
-  trsm<true>(transposed(A), Opposite{}, d, transposed(B), transposed(X), divide);
+  detail::trsm<true>(stdlinalg::transposed(A), Opposite{}, d, stdlinalg::transposed(B),
+                     stdlinalg::transposed(X), divide);
 }
 
 }  // namespace detail
@@ -83,7 +84,7 @@ template <detail::in_matrix InMat1, detail::triangle Triangle,
           detail::out_matrix OutMat>
 void triangular_matrix_matrix_left_solve(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B,
                                          OutMat X) {
-  triangular_matrix_matrix_left_solve(A, t, d, B, X, std::divides<void>{});
+  stdlinalg::triangular_matrix_matrix_left_solve(A, t, d, B, X, std::divides<void>{});
 }
 
 template <detail::in_matrix InMat1, detail::triangle Triangle,
@@ -99,7 +100,7 @@ template <detail::in_matrix InMat1, detail::triangle Triangle,
           detail::out_matrix OutMat>
 void triangular_matrix_matrix_right_solve(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B,
                                           OutMat X) {
-  triangular_matrix_matrix_right_solve(A, t, d, B, X, std::divides<void>{});
+  stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, X, std::divides<void>{});
 }
 
 // [linalg.algs.blas3.inplacetrsm]
@@ -115,7 +116,7 @@ void triangular_matrix_matrix_left_solve(InMat A, Triangle t, DiagonalStorage d,
 template <detail::in_matrix InMat, detail::triangle Triangle,
           detail::diagonal_storage DiagonalStorage, detail::inout_matrix InOutMat>
 void triangular_matrix_matrix_left_solve(InMat A, Triangle t, DiagonalStorage d, InOutMat B) {
-  triangular_matrix_matrix_left_solve(A, t, d, B, std::divides<void>{});
+  stdlinalg::triangular_matrix_matrix_left_solve(A, t, d, B, std::divides<void>{});
 }
 
 template <detail::in_matrix InMat, detail::triangle Triangle,
@@ -130,7 +131,7 @@ void triangular_matrix_matrix_right_solve(InMat A, Triangle t, DiagonalStorage d
 template <detail::in_matrix InMat, detail::triangle Triangle,
           detail::diagonal_storage DiagonalStorage, detail::inout_matrix InOutMat>
 void triangular_matrix_matrix_right_solve(InMat A, Triangle t, DiagonalStorage d, InOutMat B) {
-  triangular_matrix_matrix_right_solve(A, t, d, B, std::divides<void>{});
+  stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, std::divides<void>{});
 }
 
 }  // namespace stdlinalg
