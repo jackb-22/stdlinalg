@@ -62,7 +62,7 @@ double residual(A a, Triangle t, X x, X b) {
     worst[k] =
         stdlinalg::vector_two_norm(W(r.data(), n)) / stdlinalg::vector_two_norm(W(bk.data(), n));
   }
-  return double(stdlinalg::detail::at(worst, stdlinalg::vector_idx_abs_max(W(worst.data(), m)))) /
+  return double(worst[stdlinalg::vector_idx_abs_max(W(worst.data(), m))]) /
          std::numeric_limits<double>::epsilon();
 }
 
