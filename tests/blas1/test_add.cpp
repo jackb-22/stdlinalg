@@ -70,3 +70,10 @@ TEST(Add, ConstInputsAndMixedExtents) {
       std::mdspan<const double, std::dextents<int, 1>>(y.data(), 3), std::mdspan(z.data(), 3));
   EXPECT_EQ(z, (std::vector<double>{11, 22, 33}));
 }
+
+TEST(AddDeath, MismatchedExtents) {
+  auto [x, X] = test::make<double>(std::dextents<int, 1>(3));
+  auto [y, Y] = test::make<double>(std::dextents<int, 1>(4));
+  auto [z, Z] = test::make<double>(std::dextents<int, 1>(3));
+  EXPECT_PRECONDITION_DEATH(add(X, Y, Z));
+}
