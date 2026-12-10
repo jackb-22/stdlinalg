@@ -1,6 +1,6 @@
 # stdlinalg
 
-[![CI](https://github.com/jackb-22/stdlinalg/actions/workflows/ci.yml/badge.svg)](https://github.com/jackb-22/stdlinalg/actions/workflows/ci.yml)
+[![CI](https://github.com/dan-niedfeldt/stdlinalg/actions/workflows/ci.yml/badge.svg)](https://github.com/dan-niedfeldt/stdlinalg/actions/workflows/ci.yml)
 
 A from-scratch implementation of C++26
 [`std::linalg`](https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex#L10737-L16293),
@@ -23,10 +23,10 @@ stdlinalg::add(stdlinalg::scaled(2.0, x), y, y);    // y = 2x + y   (axpy)
 
 | Scope | Goal | Tracking |
 | --- | --- | --- |
-| Foundation: tags, concepts, `scaled` / `conjugated` / `transposed`, packed layout | Required | [#36](https://github.com/jackb-22/stdlinalg/issues/36) |
-| BLAS 1: vector operations, norms, Givens rotations | Required | [#37](https://github.com/jackb-22/stdlinalg/issues/37) |
-| BLAS 2: matrix-vector products, triangular solves, rank-1/2 updates | Required | [#38](https://github.com/jackb-22/stdlinalg/issues/38) |
-| BLAS 3: matrix-matrix products and solves | Stretch | [#39](https://github.com/jackb-22/stdlinalg/issues/39) |
+| Foundation: tags, concepts, `scaled` / `conjugated` / `transposed`, packed layout | Required | [#36](https://github.com/dan-niedfeldt/stdlinalg/issues/36) |
+| BLAS 1: vector operations, norms, Givens rotations | Required | [#37](https://github.com/dan-niedfeldt/stdlinalg/issues/37) |
+| BLAS 2: matrix-vector products, triangular solves, rank-1/2 updates | Required | [#38](https://github.com/dan-niedfeldt/stdlinalg/issues/38) |
+| BLAS 3: matrix-matrix products and solves | Stretch | [#39](https://github.com/dan-niedfeldt/stdlinalg/issues/39) |
 
 ## Build and test
 
