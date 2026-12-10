@@ -11,7 +11,7 @@ namespace stdlinalg {
 // Conjugate transpose view of a matrix, combining transposed and conjugated.
 template <class ElementType, class Extents, class Layout, class Accessor>
 constexpr auto conjugate_transposed(std::mdspan<ElementType, Extents, Layout, Accessor> a) {
-  return conjugated(transposed(a));
+  return stdlinalg::conjugated(stdlinalg::transposed(a));
 }
 
 }  // namespace stdlinalg
