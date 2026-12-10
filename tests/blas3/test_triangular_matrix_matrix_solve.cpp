@@ -26,16 +26,6 @@ auto tri(A a, auto t, auto d, int i, int j) {
   return (lower ? j < i : j > i) ? a[i, j] : T(0);
 }
 
-template <class A>
-void condition(A a) {
-  using T = typename A::value_type;
-  for (int i = 0; i < a.extent(0); i++) {
-    for (int j = 0; j < a.extent(1); j++) {
-      a[i, j] = i == j ? a[i, j] + T(2) : a[i, j] / test::real_t<T>(a.extent(0));
-    }
-  }
-}
-
 template <bool Right, class A, class X>
 auto multiply_back(A a, auto t, auto d, X x) {
   int m = int(x.extent(0)), n = int(x.extent(1)), p = int(a.extent(0));
@@ -63,7 +53,7 @@ void copy(S s, D d) {
 template <class T, class Layout, class XLayout>
 void check(int n, int m, auto t, auto d) {
   auto [a, A] = test::make<T, Layout>(std::dextents<int, 2>(n, n), 1);
-  condition(A);
+  test::condition(A);
   test::poison_unused(A, t, d);
   auto [bl, BL] = test::make<T, std::layout_left>(std::dextents<int, 2>(n, m), 2);
   auto [br, BR] = test::make<T, std::layout_right>(std::dextents<int, 2>(m, n), 3);
@@ -111,6 +101,19 @@ TYPED_TEST(Trsm, MultipliesBack) {
   check_all<TypeParam>(1, 3);
   check_all<TypeParam>(0, 3);
   check_all<TypeParam>(4, 0);
+}
+
+TYPED_TEST(Trsm, PackedLayouts) {
+  test::for_each_packed_layout([](auto t, auto layout) {
+    auto diagonals = [&]<class XLayout>(int n, int m, XLayout) {
+      check<TypeParam, decltype(layout), XLayout>(n, m, t, stdlinalg::explicit_diagonal);
+      check<TypeParam, decltype(layout), XLayout>(n, m, t, stdlinalg::implicit_unit_diagonal);
+    };
+    diagonals(5, 3, std::layout_left{});
+    diagonals(3, 5, std::layout_right{});
+    diagonals(1, 3, std::layout_left{});
+    diagonals(0, 3, std::layout_right{});
+  });
 }
 
 TEST(Trsm, StaticExtentsAndDivide) {
