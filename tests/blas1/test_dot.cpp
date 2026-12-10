@@ -135,3 +135,16 @@ TEST(Dot, KeepsProductOrder) {
   EXPECT_EQ(dot(A, B), expect);
   EXPECT_EQ(dotc(A, B), expect);  // mat2 has no conj, so dotc is dot
 }
+
+TEST(Dot, ScalarPrecisionRemarks) {
+  float a = 1.0f + 0x1p-12f;
+  std::mdspan<float, std::dextents<int, 1>> v(&a, 1);
+  EXPECT_DOUBLE_EQ(dot(v, v, 0.0), double(a) * double(a));
+
+  std::complex<float> c{1.0f + 0x1p-12f, 1.0f - 0x1p-12f};
+  std::mdspan<std::complex<float>, std::dextents<int, 1>> vc(&c, 1);
+  auto got = dotc(vc, vc, std::complex<double>{0.0, 0.0});
+  auto expected = std::conj(std::complex<double>(c)) * std::complex<double>(c);
+  EXPECT_DOUBLE_EQ(got.real(), expected.real());
+  EXPECT_DOUBLE_EQ(got.imag(), expected.imag());
+}
