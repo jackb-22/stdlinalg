@@ -116,9 +116,13 @@ class scaled_accessor {
 // cheap to call on any size of x. For example, add(scaled(alpha, x), y, y) is BLAS axpy.
 template <class ScalingFactor, class ElementType, class Extents, class Layout, class Accessor>
 constexpr auto scaled(ScalingFactor alpha, std::mdspan<ElementType, Extents, Layout, Accessor> x) {
-  using SA = scaled_accessor<ScalingFactor, Accessor>;
-  return std::mdspan<typename SA::element_type, Extents, Layout, SA>(x.data_handle(), x.mapping(),
-                                                                     SA(alpha, x.accessor()));
+  // Deviation from N5054: the spec calls this type SA. A local alias named SA hides any global SA
+  // in the caller's code, which MSVC reports as warning C4459 (an error under /WX), so it gets a
+  // descriptive name instead. The type and the returned expression are unchanged.
+  using scaled_accessor_type = scaled_accessor<ScalingFactor, Accessor>;
+  return std::mdspan<typename scaled_accessor_type::element_type, Extents, Layout,
+                     scaled_accessor_type>(x.data_handle(), x.mapping(),
+                                           scaled_accessor_type(alpha, x.accessor()));
 }
 
 }  // namespace stdlinalg
