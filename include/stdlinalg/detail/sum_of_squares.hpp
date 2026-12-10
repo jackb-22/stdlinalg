@@ -10,18 +10,35 @@
 
 namespace stdlinalg::detail {
 
+constexpr int floor_half(int n) noexcept {
+  return n >= 0 ? n / 2 : -((-n + 1) / 2);
+}
+
+constexpr int ceil_half(int n) noexcept {
+  return -floor_half(-n);
+}
+
+template <class T>
+constexpr T pow2(int e) noexcept {
+  T r = 1;
+  for (; e > 0; --e) {
+    r *= 2;
+  }
+  for (; e < 0; ++e) {
+    r /= 2;
+  }
+  return r;
+}
+
 // Blue's algorithm, as in reference BLAS xNRM2 (Anderson, ACM TOMS 43(3), 2017)
 template <class T>
 struct sum_of_squares {
   using L = std::numeric_limits<T>;
   static_assert(L::radix == 2);
-  static inline const T tsml = std::ldexp(T(1), int(std::ceil((L::min_exponent - 1) / 2.0)));
-  static inline const T tbig =
-      std::ldexp(T(1), int(std::floor((L::max_exponent - L::digits + 1) / 2.0)));
-  static inline const T ssml =
-      std::ldexp(T(1), -int(std::floor((L::min_exponent - L::digits) / 2.0)));
-  static inline const T sbig =
-      std::ldexp(T(1), -int(std::ceil((L::max_exponent + L::digits - 1) / 2.0)));
+  static constexpr T tsml = pow2<T>(ceil_half(L::min_exponent - 1));
+  static constexpr T tbig = pow2<T>(floor_half(L::max_exponent - L::digits + 1));
+  static constexpr T ssml = pow2<T>(-floor_half(L::min_exponent - L::digits));
+  static constexpr T sbig = pow2<T>(-ceil_half(L::max_exponent + L::digits - 1));
 
   T big{}, med{}, sml{};
 
