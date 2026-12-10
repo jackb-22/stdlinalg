@@ -70,21 +70,11 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
   };
 
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
-  if constexpr (column_oriented<typename OutMat::layout_type>) {
-    for (IC j = 0; j < n; j++) {
-      IC lo = lower ? j : IC(0);
-      IC hi = lower ? n : IC(j + 1);
-      for (IC i = lo; i < hi; i++) {
-        update_cell(i, j);
-      }
-    }
-  } else {
-    for (IC i = 0; i < n; i++) {
-      IC lo = lower ? IC(0) : i;
-      IC hi = lower ? IC(i + 1) : n;
-      for (IC j = lo; j < hi; j++) {
-        update_cell(i, j);
-      }
+  for (IC j = 0; j < n; j++) {
+    IC lo = lower ? j : IC(0);
+    IC hi = lower ? n : IC(j + 1);
+    for (IC i = lo; i < hi; i++) {
+      update_cell(i, j);
     }
   }
 }
