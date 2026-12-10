@@ -38,6 +38,41 @@ inline void add(MR x, MR y, MR z) {
   stdlinalg::add(x, y, z);
 }
 
+inline void swap_elements(MR x, MR y) {
+  ++hijacks;
+  stdlinalg::swap_elements(x, y);
+}
+
+inline void scale(double alpha, MR x) {
+  ++hijacks;
+  stdlinalg::scale(alpha, x);
+}
+
+inline double vector_abs_sum(VR v, double init) {
+  ++hijacks;
+  return stdlinalg::vector_abs_sum(v, init);
+}
+
+inline double matrix_one_norm(MR a, double init) {
+  ++hijacks;
+  return stdlinalg::matrix_one_norm(a, init);
+}
+
+inline double matrix_inf_norm(MR a, double init) {
+  ++hijacks;
+  return stdlinalg::matrix_inf_norm(a, init);
+}
+
+inline void matrix_rank_1_update(VR x, VR y, MR A) {
+  ++hijacks;
+  stdlinalg::matrix_rank_1_update(x, y, A);
+}
+
+inline auto conjugated(VR y) {
+  ++hijacks;
+  return stdlinalg::conjugated(y);
+}
+
 inline double vector_two_norm(VR v, double init) {
   ++hijacks;
   return stdlinalg::vector_two_norm(v, init);
@@ -89,29 +124,5 @@ inline void triangular_matrix_matrix_right_solve(MR A, stdlinalg::lower_triangle
   ++hijacks;
   stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, div);
 }
-
-inline double vector_abs_sum(VR v, double init) {
-  ++hijacks;
-  return stdlinalg::vector_abs_sum(v, init);
-
-  inline double matrix_one_norm(MR a, double init) {
-    ++hijacks;
-    return stdlinalg::matrix_one_norm(a, init);
-  }
-
-  inline double matrix_inf_norm(MR a, double init) {
-    ++hijacks;
-    return stdlinalg::matrix_inf_norm(a, init);
-  }
-
-  inline void matrix_rank_1_update(VR x, VR y, MR A) {
-    ++hijacks;
-    stdlinalg::matrix_rank_1_update(x, y, A);
-  }
-
-  inline auto conjugated(VR y) {
-    ++hijacks;
-    return stdlinalg::conjugated(y);
-  }
 
 }  // namespace user
