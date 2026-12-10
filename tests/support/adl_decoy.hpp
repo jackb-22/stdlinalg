@@ -104,4 +104,14 @@ inline double vector_abs_sum(VR v, double init) {
     return stdlinalg::matrix_inf_norm(a, init);
   }
 
+  inline void matrix_rank_1_update(VR x, VR y, MR A) {
+    ++hijacks;
+    stdlinalg::matrix_rank_1_update(x, y, A);
+  }
+
+  inline auto conjugated(VR y) {
+    ++hijacks;
+    return stdlinalg::conjugated(y);
+  }
+
 }  // namespace user
