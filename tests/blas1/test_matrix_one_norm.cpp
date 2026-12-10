@@ -1,10 +1,10 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <complex>
 #include <limits>
-#include <mdspan>
 #include <type_traits>
 #include <vector>
 
@@ -29,7 +29,7 @@ Scalar ref_one_norm(A a, Scalar init) {
   for (int j = 0; j < a.extent(1); j++) {
     R s = 0;
     for (int i = 0; i < a.extent(0); i++) {
-      s += static_cast<R>(std::abs(a[i, j]));
+      s += static_cast<R>(std::abs(stdlinalg::detail::at(a, i, j)));
     }
     best = std::max(best, s);
   }
@@ -48,17 +48,19 @@ void check_layout(Extents e) {
 }
 
 TYPED_TEST(MatrixOneNorm, MatchesReference) {
-  for (auto e : {std::dextents<int, 2>(3, 5), std::dextents<int, 2>(5, 3)}) {
-    check_layout<TypeParam, std::layout_left>(e);
-    check_layout<TypeParam, std::layout_right>(e);
-    check_layout<TypeParam, std::layout_stride>(e);
+  for (auto e : {stdlinalg::detail::mds::dextents<int, 2>(3, 5),
+                 stdlinalg::detail::mds::dextents<int, 2>(5, 3)}) {
+    check_layout<TypeParam, stdlinalg::detail::mds::layout_left>(e);
+    check_layout<TypeParam, stdlinalg::detail::mds::layout_right>(e);
+    check_layout<TypeParam, stdlinalg::detail::mds::layout_stride>(e);
   }
-  check_layout<TypeParam, std::layout_right>(std::extents<int, 3, 2>{});
+  check_layout<TypeParam, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::extents<int, 3, 2>{});
 }
 
 TYPED_TEST(MatrixOneNorm, EmptyExtents) {
-  auto [a03, A03] = test::make<TypeParam>(std::dextents<int, 2>(0, 3));
-  auto [a30, A30] = test::make<TypeParam>(std::dextents<int, 2>(3, 0));
+  auto [a03, A03] = test::make<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(0, 3));
+  auto [a30, A30] = test::make<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(3, 0));
   test::real_t<TypeParam> init(4.0f);
   EXPECT_EQ(matrix_one_norm(A03, init), init);
   EXPECT_EQ(matrix_one_norm(A30, init), init);
@@ -66,17 +68,19 @@ TYPED_TEST(MatrixOneNorm, EmptyExtents) {
 
 TEST(MatrixOneNormExtra, ComplexModulusAndNan) {
   std::vector<std::complex<double>> a{{3.0, 4.0}, {0.0, 1.0}, {1.0, 0.0}, {2.0, 0.0}};
-  std::mdspan<std::complex<double>, std::dextents<int, 2>> A(a.data(), 2, 2);
+  stdlinalg::detail::mds::mdspan<std::complex<double>, stdlinalg::detail::mds::dextents<int, 2>> A(
+      a.data(), 2, 2);
   EXPECT_DOUBLE_EQ(matrix_one_norm(A), 6.0);
 
   std::vector<double> b{1.0, std::numeric_limits<double>::quiet_NaN(), 2.0, 3.0};
-  std::mdspan<double, std::dextents<int, 2>> B(b.data(), 2, 2);
+  stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>> B(b.data(), 2,
+                                                                                     2);
   EXPECT_TRUE(std::isnan(matrix_one_norm(B)));
 }
 
 TEST(MatrixOneNormExtra, PrecisionPromotion) {
   std::vector<float> a{1.0f, 0x1p-24f, 0x1p-24f};
-  std::mdspan<float, std::dextents<int, 2>> A(a.data(), 3, 1);
+  stdlinalg::detail::mds::mdspan<float, stdlinalg::detail::mds::dextents<int, 2>> A(a.data(), 3, 1);
   EXPECT_DOUBLE_EQ(matrix_one_norm(A, 0.0), 1.0 + 0x1p-23);
 }
 

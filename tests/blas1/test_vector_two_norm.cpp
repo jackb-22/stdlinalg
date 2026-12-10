@@ -1,10 +1,10 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <complex>
 #include <limits>
-#include <mdspan>
 #include <type_traits>
 #include <vector>
 
@@ -42,16 +42,22 @@ TYPED_TEST(TwoNorm, MatchesReference) {
     static_assert(std::is_same_v<decltype(vector_two_norm(v)), R>);
     EXPECT_LINALG_NEAR(vector_two_norm(v), R(reference(v)), v.extent(0));
   };
-  check(test::make<TypeParam, std::layout_right>(std::dextents<int, 1>(100)).view);
-  check(test::make<TypeParam, std::layout_stride>(std::dextents<int, 1>(37)).view);
-  check(test::make<TypeParam>(std::extents<int, 5>{}).view);
-  EXPECT_EQ(vector_two_norm(test::make<TypeParam>(std::dextents<int, 1>(0)).view), R(0));
+  check(test::make<TypeParam, stdlinalg::detail::mds::layout_right>(
+            stdlinalg::detail::mds::dextents<int, 1>(100))
+            .view);
+  check(test::make<TypeParam, stdlinalg::detail::mds::layout_stride>(
+            stdlinalg::detail::mds::dextents<int, 1>(37))
+            .view);
+  check(test::make<TypeParam>(stdlinalg::detail::mds::extents<int, 5>{}).view);
+  EXPECT_EQ(
+      vector_two_norm(test::make<TypeParam>(stdlinalg::detail::mds::dextents<int, 1>(0)).view),
+      R(0));
 }
 
 // A ratio fails on 0, inf and nan, which an absolute tolerance would let through
 template <class T>
 void expect_norm(std::vector<T> v) {
-  auto V = std::mdspan(v.data(), v.size());
+  auto V = stdlinalg::detail::mds::mdspan(v.data(), v.size());
   EXPECT_NEAR(double((long double)vector_two_norm(V) / reference(V)), 1.0, 1e-5);
 }
 
@@ -79,18 +85,18 @@ TYPED_TEST(TwoNorm, CombinesMagnitudes) {
 TYPED_TEST(TwoNorm, PropagatesNanAndInf) {
   using L = std::numeric_limits<test::real_t<TypeParam>>;
   std::vector<TypeParam> v{TypeParam(1), TypeParam(L::infinity())};
-  EXPECT_TRUE(std::isinf(vector_two_norm(std::mdspan(v.data(), 2))));
+  EXPECT_TRUE(std::isinf(vector_two_norm(stdlinalg::detail::mds::mdspan(v.data(), 2))));
   v[0] = TypeParam(L::quiet_NaN());
-  EXPECT_TRUE(std::isnan(vector_two_norm(std::mdspan(v.data(), 2))));
+  EXPECT_TRUE(std::isnan(vector_two_norm(stdlinalg::detail::mds::mdspan(v.data(), 2))));
 }
 
 TEST(TwoNorm, InitAndComplexParts) {
   std::vector<std::complex<double>> z{{3, 4}, {0, 12}};
-  EXPECT_DOUBLE_EQ(vector_two_norm(std::mdspan(z.data(), 2)), 13.0);
-  EXPECT_DOUBLE_EQ(vector_two_norm(std::mdspan(z.data(), 2), 84.0), 85.0);
+  EXPECT_DOUBLE_EQ(vector_two_norm(stdlinalg::detail::mds::mdspan(z.data(), 2)), 13.0);
+  EXPECT_DOUBLE_EQ(vector_two_norm(stdlinalg::detail::mds::mdspan(z.data(), 2), 84.0), 85.0);
 
   std::vector<float> f(1000, 1e-3f);
-  auto d = vector_two_norm(std::mdspan(f.data(), 1000), 0.0);
+  auto d = vector_two_norm(stdlinalg::detail::mds::mdspan(f.data(), 1000), 0.0);
   static_assert(std::is_same_v<decltype(d), double>);
   EXPECT_NEAR(d, std::sqrt(1000.0) * double(1e-3f), 1e-12);
 }
