@@ -90,4 +90,9 @@ inline void triangular_matrix_matrix_right_solve(MR A, stdlinalg::lower_triangle
   stdlinalg::triangular_matrix_matrix_right_solve(A, t, d, B, div);
 }
 
+inline double vector_abs_sum(VR v, double init) {
+  ++hijacks;
+  return stdlinalg::vector_abs_sum(v, init);
+}
+
 }  // namespace user
