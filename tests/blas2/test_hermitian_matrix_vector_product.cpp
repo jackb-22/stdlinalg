@@ -95,6 +95,15 @@ TYPED_TEST(Hemv, MatchesReference) {
   check_all<TypeParam>(std::dextents<int, 2>(0, 0));
 }
 
+TYPED_TEST(Hemv, PackedLayouts) {
+  test::for_each_packed_layout([](auto t, auto layout) {
+    check<TypeParam, decltype(layout)>(std::dextents<int, 2>(5, 5), t);
+    check<TypeParam, decltype(layout)>(std::extents<int, 4, 4>{}, t);
+    check<TypeParam, decltype(layout)>(std::dextents<int, 2>(1, 1), t);
+    check<TypeParam, decltype(layout)>(std::dextents<int, 2>(0, 0), t);
+  });
+}
+
 // The two triangles of a Hermitian matrix give the same product, and the imaginary part of the
 // diagonal is ignored
 TEST(Hemv, BothTrianglesAgree) {

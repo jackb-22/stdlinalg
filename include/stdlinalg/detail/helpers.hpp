@@ -204,6 +204,12 @@ concept inout_object =
 template <class T>
 concept scalar = std::semiregular<T> && (!is_mdspan<T>) && (!std::is_execution_policy_v<T>);
 
+template <class T>
+constexpr bool is_extents = false;
+
+template <class I, std::size_t... E>
+constexpr bool is_extents<std::extents<I, E...>> = true;
+
 // [linalg.helpers.mandates], mandates
 template <class MDS1, class MDS2>
   requires(is_mdspan<MDS1> && is_mdspan<MDS2>)
