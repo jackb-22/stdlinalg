@@ -14,6 +14,7 @@ namespace stdlinalg {
 
 namespace detail {
 
+// Whether n * (n + 1) fits in IndexType; divides because the multiplication could overflow
 template <class IndexType>
 constexpr bool packed_size_representable(IndexType n) noexcept {
   using U = std::make_unsigned_t<IndexType>;
@@ -25,19 +26,30 @@ constexpr bool packed_size_representable(IndexType n) noexcept {
   return un == 0 || (un < max && un + 1 <= max / un);
 }
 
+// extents::index-cast [mdspan.extents.expo]: integers keep their type, so that they can be checked
+// before they are converted to IndexType
 template <class IndexType, class T>
-constexpr IndexType index_cast(T&& i) noexcept {
+constexpr auto index_cast(T&& i) noexcept {
   if constexpr (std::is_integral_v<std::remove_cvref_t<T>> &&
                 !std::is_same_v<std::remove_cvref_t<T>, bool>) {
-    return static_cast<IndexType>(i);
+    return i;
   } else {
     return static_cast<IndexType>(std::forward<T>(i));
   }
 }
 
+// 0 <= i < n. The + turns character types, which std::cmp_less does not accept, into integers.
+template <class Index, class IndexType>
+constexpr bool index_in_range(Index i, IndexType n) noexcept {
+  return std::cmp_greater_equal(+i, 0) && std::cmp_less(+i, n);
+}
+
 }  // namespace detail
 
 // [linalg.layout.packed]
+// Layout of a square matrix that stores only one triangle, without gaps (BLAS SP, HP and TP).
+// StorageOrder says whether the triangle is stored row by row or column by column. Elements (i, j)
+// and (j, i) are the same element in memory.
 template <class Triangle, class StorageOrder>
 class layout_blas_packed {
  public:
@@ -100,11 +112,14 @@ class layout_blas_packed {
                std::is_nothrow_constructible_v<index_type, Index0> &&
                std::is_nothrow_constructible_v<index_type, Index1>)
     constexpr index_type operator()(Index0 ind0, Index1 ind1) const noexcept {
-      index_type i = detail::index_cast<index_type>(std::move(ind0));
-      index_type j = detail::index_cast<index_type>(std::move(ind1));
-      index_type n = extents_.extent(0);
-      STDLINALG_PRECONDITION(std::cmp_greater_equal(i, 0) && std::cmp_less(i, n) &&
-                             std::cmp_greater_equal(j, 0) && std::cmp_less(j, n));
+      const auto row = detail::index_cast<index_type>(std::move(ind0));
+      const auto col = detail::index_cast<index_type>(std::move(ind1));
+      const index_type n = extents_.extent(0);
+      // Comes before the conversion to index_type, which could wrap a bad index into range
+      STDLINALG_PRECONDITION(detail::index_in_range(row, n) && detail::index_in_range(col, n));
+      index_type i = static_cast<index_type>(row);
+      index_type j = static_cast<index_type>(col);
+      // (j, i) is the same element, so only i <= j is left to handle
       if (i > j) {
         std::swap(i, j);
       }
@@ -112,8 +127,11 @@ class layout_blas_packed {
                      std::is_same_v<Triangle, upper_triangle_t>) ||
                     (std::is_same_v<StorageOrder, row_major_t> &&
                      std::is_same_v<Triangle, lower_triangle_t>)) {
+        // Lines (rows or columns) get longer: 1 + 2 + ... + j elements come before line j
         return static_cast<index_type>(i + j * (j + 1) / 2);
       } else {
+        // Lines get shorter: n + (n - 1) + ... + (n - i + 1) elements come before line i, and
+        // j - i more before this one
         return static_cast<index_type>(j + n * i - i * (i + 1) / 2);
       }
     }

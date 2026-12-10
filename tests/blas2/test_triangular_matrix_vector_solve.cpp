@@ -15,26 +15,13 @@ template <class T>
 class Trsv : public ::testing::Test {};
 TYPED_TEST_SUITE(Trsv, test::ValueTypes);
 
-template <class A>
-void condition(A a) {
-  using T = typename A::value_type;
-  for (int i = 0; i < a.extent(0); i++) {
-    for (int j = 0; j < a.extent(1); j++) {
-      if (i != j && stdlinalg::detail::is_layout_blas_packed<typename A::layout_type> && i > j) {
-        continue;
-      }
-      a[i, j] = i == j ? a[i, j] + T(2) : a[i, j] / test::real_t<T>(a.extent(0));
-    }
-  }
-}
-
 template <class T, class Layout, class Extents>
 void check(Extents e, auto t, auto d) {
   int n = int(e.extent(0));
   auto [a, A] = test::make<T, Layout>(e, 1);
   auto [b, B] = test::make<T, std::layout_stride>(std::dextents<int, 1>(n), 2);
   auto [x, X] = test::make<T>(std::dextents<int, 1>(n), 3);
-  condition(A);
+  test::condition(A);
   test::poison_unused(A, t, d);
 
   triangular_matrix_vector_solve(A, t, d, B, X);
@@ -71,21 +58,16 @@ TYPED_TEST(Trsv, MultipliesBack) {
 }
 
 TYPED_TEST(Trsv, PackedLayouts) {
-  using stdlinalg::column_major_t, stdlinalg::row_major_t;
-  using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
-  using stdlinalg::layout_blas_packed, stdlinalg::lower_triangle, stdlinalg::lower_triangle_t;
-  using stdlinalg::upper_triangle, stdlinalg::upper_triangle_t;
-  for (int n : {0, 1, 5}) {
-    auto e = std::dextents<int, 2>(n, n);
-    check<TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>>(e, upper_triangle,
-                                                                           explicit_diagonal);
-    check<TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>>(e, upper_triangle,
-                                                                        implicit_unit_diagonal);
-    check<TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>>(e, lower_triangle,
-                                                                           implicit_unit_diagonal);
-    check<TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>>(e, lower_triangle,
-                                                                        explicit_diagonal);
-  }
+  test::for_each_packed_layout([](auto t, auto layout) {
+    auto diagonals = [&](auto e) {
+      check<TypeParam, decltype(layout)>(e, t, stdlinalg::explicit_diagonal);
+      check<TypeParam, decltype(layout)>(e, t, stdlinalg::implicit_unit_diagonal);
+    };
+    diagonals(std::dextents<int, 2>(5, 5));
+    diagonals(std::extents<int, 4, 4>{});
+    diagonals(std::dextents<int, 2>(1, 1));
+    diagonals(std::dextents<int, 2>(0, 0));
+  });
 }
 
 TEST(Trsv, UsesTheGivenDivide) {

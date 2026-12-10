@@ -118,10 +118,30 @@ auto make_packed(int n, unsigned seed = 1) {
                                                                         seed);
 }
 
-template <class T, class Triangle, class StorageOrder, int N>
-auto make_packed(unsigned seed = 1) {
-  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::extents<int, N, N>{},
-                                                                        seed);
+// Calls f(t, layout) for each packed layout, where t is the triangle that it stores
+template <class F>
+void for_each_packed_layout(F f) {
+  auto orders = [&](auto t) {
+    f(t, stdlinalg::layout_blas_packed<decltype(t), stdlinalg::column_major_t>{});
+    f(t, stdlinalg::layout_blas_packed<decltype(t), stdlinalg::row_major_t>{});
+  };
+  orders(stdlinalg::lower_triangle);
+  orders(stdlinalg::upper_triangle);
+}
+
+// Makes the diagonal of a large next to the rest, so that solving with a loses little accuracy
+template <class A>
+void condition(A a) {
+  using T = typename A::value_type;
+  constexpr bool packed = stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>;
+  for (int i = 0; i < a.extent(0); i++) {
+    for (int j = 0; j < a.extent(1); j++) {
+      if (packed && i > j) {
+        continue;  // the same element as (j, i)
+      }
+      a[i, j] = i == j ? a[i, j] + T(2) : a[i, j] / real_t<T>(a.extent(0));
+    }
+  }
 }
 
 template <class T, class... Tags>

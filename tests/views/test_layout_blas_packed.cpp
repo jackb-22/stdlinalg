@@ -1,7 +1,8 @@
 #include <stdlinalg.hpp>
 
+#include <concepts>
+#include <cstddef>
 #include <mdspan>
-#include <set>
 #include <type_traits>
 #include <vector>
 
@@ -79,48 +80,74 @@ TYPED_TEST(PackedLayout, RequiredSpanSize) {
   EXPECT_EQ(ms.required_span_size(), 15);
 }
 
-TYPED_TEST(PackedLayout, OffsetsMatchBlas) {
-  using L = typename TypeParam::layout;
-  using Tri = typename TypeParam::triangle;
-  using Ord = typename TypeParam::order;
-  constexpr int n = 5;
-  typename L::template mapping<std::dextents<int, 2>> m(std::dextents<int, 2>(n, n));
-  std::set<int> seen;
-  for (int i = 0; i < n; i++) {
-    for (int j = 0; j < n; j++) {
-      bool in_tri = std::is_same_v<Tri, upper_triangle_t> ? (i <= j) : (i >= j);
-      if (!in_tri) {
-        continue;
-      }
-      int expected = 0;
-      if constexpr (std::is_same_v<Ord, column_major_t> && std::is_same_v<Tri, upper_triangle_t>) {
-        expected = i + j * (j + 1) / 2;
-      } else if constexpr (std::is_same_v<Ord, row_major_t> &&
-                           std::is_same_v<Tri, lower_triangle_t>) {
-        expected = j + i * (i + 1) / 2;
-      } else if constexpr (std::is_same_v<Ord, column_major_t> &&
-                           std::is_same_v<Tri, lower_triangle_t>) {
-        expected = (i - j) + j * n - j * (j - 1) / 2;
-      } else {
-        expected = (j - i) + i * n - i * (i - 1) / 2;
-      }
-      EXPECT_EQ(m(i, j), expected);
-      seen.insert(m(i, j));
+// Offsets worked out by hand. Elements (i, j) and (j, i) share one, so storing the upper triangle
+// by columns gives the same offsets as storing the lower triangle by rows.
+TYPED_TEST(PackedLayout, KnownOffsets) {
+  constexpr bool upper = std::is_same_v<typename TypeParam::triangle, upper_triangle_t>;
+  constexpr bool by_column = std::is_same_v<typename TypeParam::order, column_major_t>;
+  constexpr int growing[3][3] = {{0, 1, 3},  //
+                                 {1, 2, 4},
+                                 {3, 4, 5}};
+  constexpr int shrinking[3][3] = {{0, 1, 2},  //
+                                   {1, 3, 4},
+                                   {2, 4, 5}};
+  typename TypeParam::layout::template mapping<std::extents<int, 3, 3>> m;
+  for (int i = 0; i < 3; i++) {
+    for (int j = 0; j < 3; j++) {
+      EXPECT_EQ(m(i, j), (upper == by_column ? growing : shrinking)[i][j]) << i << ", " << j;
     }
   }
-  EXPECT_EQ(seen.size(), 15u);
-  EXPECT_EQ(*seen.begin(), 0);
-  EXPECT_EQ(*seen.rbegin(), 14);
 }
 
-TYPED_TEST(PackedLayout, SymmetricOffsets) {
-  using L = typename TypeParam::layout;
-  typename L::template mapping<std::dextents<int, 2>> m(std::dextents<int, 2>(5, 5));
-  for (int i = 0; i < 5; i++) {
-    for (int j = 0; j < 5; j++) {
-      EXPECT_EQ(m(i, j), m(j, i));
+// Going through the triangle in storage order gives the offsets 0, 1, 2, ... without gaps
+template <class Layout, class Extents>
+void check_storage_order(Extents e) {
+  using I = typename Extents::index_type;
+  constexpr bool upper = std::is_same_v<typename Layout::triangle_type, upper_triangle_t>;
+  constexpr bool by_column = std::is_same_v<typename Layout::storage_order_type, column_major_t>;
+  const typename Layout::template mapping<Extents> m(e);
+  I offset = 0;
+  for (I line = 0; line < e.extent(0); line++) {
+    for (I k = 0; k < e.extent(0); k++) {
+      const I i = by_column ? k : line, j = by_column ? line : k;
+      if (upper ? i <= j : i >= j) {
+        EXPECT_EQ(m(i, j), offset);
+        EXPECT_EQ(m(j, i), offset);
+        offset++;
+      }
     }
   }
+  EXPECT_EQ(m.required_span_size(), offset);
+}
+
+TYPED_TEST(PackedLayout, StorageOrder) {
+  using L = typename TypeParam::layout;
+  for (int n : {0, 1, 2, 7}) {
+    check_storage_order<L>(std::dextents<int, 2>(n, n));
+  }
+  check_storage_order<L>(std::extents<int, 5, 5>{});
+  check_storage_order<L>(std::extents<int, 5, std::dynamic_extent>(5));
+  check_storage_order<L>(std::dextents<std::size_t, 2>(6, 6));
+  // The largest sizes that these index types allow
+  check_storage_order<L>(std::dextents<signed char, 2>(10, 10));
+  check_storage_order<L>(std::dextents<unsigned char, 2>(15, 15));
+}
+
+TYPED_TEST(PackedLayout, ConstexprAndNoexcept) {
+  using M = typename TypeParam::layout::template mapping<std::extents<int, 3, 3>>;
+  constexpr M m;
+  static_assert(m(0, 0) == 0 && m(0, 1) == 1 && m(1, 0) == 1 && m(2, 2) == 5);
+  static_assert(m.required_span_size() == 6);
+  static_assert(noexcept(m(0, 0)) && noexcept(m.required_span_size()) && noexcept(m.extents()) &&
+                noexcept(m.stride(0)) && noexcept(m == m) && noexcept(M(m.extents())));
+}
+
+TYPED_TEST(PackedLayout, TriangleMustMatch) {
+  using stdlinalg::detail::packed_triangle_is;
+  using L = typename TypeParam::layout;
+  constexpr bool upper = std::is_same_v<typename TypeParam::triangle, upper_triangle_t>;
+  static_assert(packed_triangle_is<L, upper_triangle_t> == upper);
+  static_assert(packed_triangle_is<L, lower_triangle_t> == !upper);
 }
 
 TYPED_TEST(PackedLayout, UniqueStrided) {
@@ -156,6 +183,9 @@ TYPED_TEST(PackedLayout, ConvertingCtor) {
   static_assert(std::is_convertible_v<MS, MD>);
   static_assert(!std::is_convertible_v<MD, MS>);
   static_assert(std::is_constructible_v<MS, MD>);
+  using M4 = typename L::template mapping<std::extents<int, 4, 4>>;
+  static_assert(!std::is_constructible_v<MS, M4>);  // sizes that cannot be equal
+  static_assert(std::is_convertible_v<std::extents<int, 3, 3>, MS>);
 
   MS ms;
   MD md = ms;
@@ -226,13 +256,6 @@ TYPED_TEST(PackedLayout, TransposedFlipsTags) {
   static_assert(std::is_same_v<decltype(Att), decltype(A)>);
 }
 
-TEST(PackedLayoutExtra, RankMandateNegativeProbe) {
-  // Rank-3 extents violate mapping's static_assert Mandate, so mapping<extents<int, 2, 2, 2>> is
-  // ill-formed; only valid rank-2 mappings satisfy detail::is_layout_blas_packed.
-  using M2 = layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::extents<int, 2, 2>>;
-  static_assert(sizeof(M2) > 0);
-}
-
 TEST(PackedDeath, NonSquare) {
   using M = layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::dextents<int, 2>>;
   EXPECT_PRECONDITION_DEATH((void)M(std::dextents<int, 2>(3, 4)));
@@ -243,7 +266,7 @@ TEST(PackedDeath, NotRepresentable) {
       layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::dextents<signed char, 2>>;
   M ok(std::dextents<signed char, 2>(10, 10));
   EXPECT_EQ(ok.required_span_size(), 55);
-  EXPECT_PRECONDITION_DEATH((void)M(std::dextents<signed char, 2>(12, 12)));
+  EXPECT_PRECONDITION_DEATH((void)M(std::dextents<signed char, 2>(11, 11)));  // 11 * 12 > 127
 }
 
 TEST(PackedDeath, IndexOutOfRange) {
@@ -251,4 +274,29 @@ TEST(PackedDeath, IndexOutOfRange) {
   M m(std::dextents<int, 2>(3, 3));
   EXPECT_PRECONDITION_DEATH((void)m(3, 0));
   EXPECT_PRECONDITION_DEATH((void)m(-1, 0));
+  EXPECT_PRECONDITION_DEATH((void)m(0, 3));
+  EXPECT_PRECONDITION_DEATH((void)m(0, -1));
+  // 2^32 becomes 0 when it is converted to a 32-bit int
+  EXPECT_PRECONDITION_DEATH((void)m(1LL << 32, 0));
+  EXPECT_PRECONDITION_DEATH((void)m(0, 1LL << 32));
+}
+
+TEST(PackedDeath, ConvertingCtor) {
+  using L = layout_blas_packed<upper_triangle_t, column_major_t>;
+  using From = L::mapping<std::dextents<int, 2>>;
+  using To = L::mapping<std::dextents<signed char, 2>>;
+  EXPECT_EQ(To(From(std::dextents<int, 2>(10, 10))).required_span_size(), 55);
+  EXPECT_PRECONDITION_DEATH((void)To(From(std::dextents<int, 2>(11, 11))));
+  // 257 becomes 1 when it is converted to signed char. The standard library may notice first, so
+  // any message will do.
+  EXPECT_DEATH((void)To(From(std::dextents<int, 2>(257, 257))), "");
+  // The only mapping that is not square: 3 x 0
+  using NotSquare = L::mapping<std::extents<int, 3, std::dynamic_extent>>;
+  EXPECT_PRECONDITION_DEATH((void)From(NotSquare()));
+}
+
+TEST(PackedDeath, Stride) {
+  using M = layout_blas_packed<upper_triangle_t, column_major_t>::mapping<std::dextents<int, 2>>;
+  EXPECT_PRECONDITION_DEATH((void)M(std::dextents<int, 2>(3, 3)).stride(0));  // not strided
+  EXPECT_PRECONDITION_DEATH((void)M(std::dextents<int, 2>(1, 1)).stride(2));  // no such dimension
 }
