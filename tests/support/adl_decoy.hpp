@@ -8,6 +8,12 @@
 
 namespace user {
 
+// Passed by make_view below. acc has no default constructor, so a view can only be built from an
+// explicit accessor, and View(p, 2, 2), which MSVC miscompiles (see make_view), does not compile.
+struct acc_tag {
+  explicit acc_tag() = default;
+};
+
 template <class T>
 struct acc {
   using offset_policy = acc;
@@ -15,7 +21,7 @@ struct acc {
   using reference = T&;
   using data_handle_type = T*;
 
-  constexpr acc() noexcept = default;
+  constexpr explicit acc(acc_tag) noexcept {}
 
   template <class U>
     requires std::is_convertible_v<U (*)[], T (*)[]>
@@ -37,11 +43,11 @@ using ML = std::mdspan<double, std::dextents<int, 2>, std::layout_left, acc<doub
 // [[msvc::no_unique_address]], and in some translation units the constructors that create the
 // accessor themselves, such as View(p, 2, 2), write a byte over the start of the mapping: an
 // extent of 258 reads back as 256, and one of 2 as 0, so the algorithm silently does nothing.
-// The (pointer, mapping, accessor) constructor is not affected.
+// The (pointer, mapping, accessor) constructor is not affected. Use this for every user:: view.
 template <class View, class... Extents>
 View make_view(typename View::data_handle_type p, Extents... e) {
   return View(p, typename View::mapping_type(typename View::extents_type(e...)),
-              typename View::accessor_type());
+              typename View::accessor_type(acc_tag{}));
 }
 
 inline void add(MR x, MR y, MR z) {
