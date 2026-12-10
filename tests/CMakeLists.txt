@@ -16,9 +16,11 @@ foreach(source IN LISTS STDLINALG_TEST_SOURCES)
   get_filename_component(name "${source}" NAME_WE)
   add_executable(${name} "${source}")
   target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+  # /bigobj: typed tests over many types and layouts exceed MSVC's default section limit (C1128).
   target_compile_options(
     ${name}
-    PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/FI${CMAKE_CURRENT_SOURCE_DIR}/support/precondition.hpp>"
+    PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/bigobj>"
+            "$<$<CXX_COMPILER_ID:MSVC>:/FI${CMAKE_CURRENT_SOURCE_DIR}/support/precondition.hpp>"
             "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-include>"
             "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:${CMAKE_CURRENT_SOURCE_DIR}/support/precondition.hpp>")
   target_link_libraries(${name} PRIVATE stdlinalg::stdlinalg stdlinalg::options GTest::gtest_main)
