@@ -1,10 +1,10 @@
 #pragma once
 
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <cstddef>
 #include <functional>
-#include <mdspan>
 
 namespace user {
 
@@ -29,9 +29,12 @@ struct acc {
 
 inline int hijacks = 0;
 
-using VR = std::mdspan<double, std::dextents<int, 1>, std::layout_right, acc<double>>;
-using MR = std::mdspan<double, std::dextents<int, 2>, std::layout_right, acc<double>>;
-using ML = std::mdspan<double, std::dextents<int, 2>, std::layout_left, acc<double>>;
+using VR = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 1>,
+                                          stdlinalg::detail::mds::layout_right, acc<double>>;
+using MR = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>,
+                                          stdlinalg::detail::mds::layout_right, acc<double>>;
+using ML = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>,
+                                          stdlinalg::detail::mds::layout_left, acc<double>>;
 
 inline void add(MR x, MR y, MR z) {
   ++hijacks;
