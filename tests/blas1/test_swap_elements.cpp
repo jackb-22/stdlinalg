@@ -171,7 +171,11 @@ TEST(SwapExtra, Constraints) {
 TEST(SwapExtra, AdlNotHijacked) {
   user::hijacks = 0;
   std::vector<double> a{1, 2, 3, 4}, b{5, 6, 7, 8};
-  user::ML A(a.data(), 2, 2), B(b.data(), 2, 2);
+  // Built from an explicit accessor; see make_view in support/adl_decoy.hpp for the MSVC issue.
+  user::ML::mapping_type m(std::dextents<int, 2>(2, 2));
+  user::ML A(a.data(), m, user::acc<double>()), B(b.data(), m, user::acc<double>());
+  ASSERT_EQ(A.extents(), m.extents());
+  ASSERT_EQ(B.extents(), m.extents());
   swap_elements(A, B);
   EXPECT_EQ(user::hijacks, 0);
   EXPECT_EQ(a, (std::vector<double>{5, 6, 7, 8}));
