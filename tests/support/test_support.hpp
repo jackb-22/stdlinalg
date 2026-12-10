@@ -1,5 +1,6 @@
 #pragma once
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/precision.hpp>
 
 #include <algorithm>
@@ -9,7 +10,6 @@
 #include <cstddef>
 #include <execution>
 #include <limits>
-#include <mdspan>
 #include <ostream>
 #include <random>
 #include <type_traits>
@@ -61,12 +61,12 @@ struct layout_stride_row {};
 template <class T, class Extents, class Layout>
 struct owned {
   std::vector<T> data;
-  std::mdspan<T, Extents, Layout> view;
+  stdlinalg::detail::mds::mdspan<T, Extents, Layout> view;
 };
 
 template <class Layout, class Extents>
 auto mapping(Extents e) {
-  if constexpr (std::is_same_v<Layout, std::layout_stride>) {
+  if constexpr (std::is_same_v<Layout, stdlinalg::detail::mds::layout_stride>) {
     using I = typename Extents::index_type;
     std::array<I, Extents::rank()> s;
     I stride = 2;
@@ -74,7 +74,7 @@ auto mapping(Extents e) {
       s[r] = stride;
       stride *= std::max(e.extent(r), I(1));
     }
-    return std::layout_stride::mapping<Extents>(e, s);
+    return stdlinalg::detail::mds::layout_stride::mapping<Extents>(e, s);
   } else if constexpr (std::is_same_v<Layout, layout_stride_row>) {
     using I = typename Extents::index_type;
     std::array<I, Extents::rank()> s;
@@ -84,13 +84,13 @@ auto mapping(Extents e) {
       s[r] = stride;
       stride *= std::max(e.extent(r), I(1));
     }
-    return std::layout_stride::mapping<Extents>(e, s);
+    return stdlinalg::detail::mds::layout_stride::mapping<Extents>(e, s);
   } else {
     return typename Layout::template mapping<Extents>(e);
   }
 }
 
-template <class T, class Layout = std::layout_right, class Extents>
+template <class T, class Layout = stdlinalg::detail::mds::layout_right, class Extents>
 auto make(Extents e, unsigned seed = 1) {
   auto m = mapping<Layout>(e);
   using ActualLayout = typename decltype(m)::layout_type;
@@ -115,14 +115,14 @@ auto make(Extents e, unsigned seed = 1) {
 
 template <class T, class Triangle, class StorageOrder>
 auto make_packed(int n, unsigned seed = 1) {
-  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::dextents<int, 2>(n, n),
-                                                                        seed);
+  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(
+      stdlinalg::detail::mds::dextents<int, 2>(n, n), seed);
 }
 
 template <class T, class Triangle, class StorageOrder, int N>
 auto make_packed(unsigned seed = 1) {
-  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(std::extents<int, N, N>{},
-                                                                        seed);
+  return make<T, stdlinalg::layout_blas_packed<Triangle, StorageOrder>>(
+      stdlinalg::detail::mds::extents<int, N, N>{}, seed);
 }
 
 template <class T, class... Tags>
@@ -138,14 +138,14 @@ void poison_unused(A a, Triangle t, Diagonal d) {
   if constexpr (stdlinalg::detail::is_layout_blas_packed<typename A::layout_type>) {
     if constexpr (unit) {
       for (typename A::index_type i = 0; i < a.extent(0); i++) {
-        a[i, i] = nan;
+        stdlinalg::detail::at(a, i, i) = nan;
       }
     }
   } else {
     for (typename A::index_type i = 0; i < a.extent(0); i++) {
       for (typename A::index_type j = 0; j < a.extent(1); j++) {
         if ((upper ? i > j : i < j) || (unit && i == j)) {
-          a[i, j] = nan;
+          stdlinalg::detail::at(a, i, j) = nan;
         }
       }
     }
@@ -160,7 +160,7 @@ void fill_outside(A a, Triangle, T val) {
     for (typename A::index_type i = 0; i < a.extent(0); i++) {
       for (typename A::index_type j = 0; j < a.extent(1); j++) {
         if (upper ? i > j : i < j) {
-          a[i, j] = val;
+          stdlinalg::detail::at(a, i, j) = val;
         }
       }
     }
@@ -180,20 +180,21 @@ bool outside_unchanged(A a, Triangle, T val) {
           using Elem = typename A::value_type;
           if constexpr (std::is_floating_point_v<Elem>) {
             if (std::isnan(val)) {
-              if (!std::isnan(a[i, j])) {
+              if (!std::isnan(stdlinalg::detail::at(a, i, j))) {
                 return false;
               }
               continue;
             }
           } else if constexpr (stdlinalg::detail::is_complex<Elem>) {
             if (std::isnan(val.real()) || std::isnan(val.imag())) {
-              if (!std::isnan(a[i, j].real()) && !std::isnan(a[i, j].imag())) {
+              if (!std::isnan(stdlinalg::detail::at(a, i, j).real()) &&
+                  !std::isnan(stdlinalg::detail::at(a, i, j).imag())) {
                 return false;
               }
               continue;
             }
           }
-          if (!(a[i, j] == val)) {
+          if (!(stdlinalg::detail::at(a, i, j) == val)) {
             return false;
           }
         }
@@ -206,7 +207,8 @@ bool outside_unchanged(A a, Triangle, T val) {
 template <class A>
 void force_real_diagonal(A a) {
   for (typename A::index_type i = 0; i < a.extent(0); i++) {
-    a[i, i] = stdlinalg::detail::real_if_needed(a[i, i]);
+    stdlinalg::detail::at(a, i, i) =
+        stdlinalg::detail::real_if_needed(stdlinalg::detail::at(a, i, i));
   }
 }
 
@@ -219,34 +221,37 @@ auto dense(A a, Triangle, matrix_kind kind, Diagonal = Diagonal()) {
   using T = std::remove_cv_t<typename A::value_type>;
   using I = typename A::index_type;
   I n = a.extent(0);
-  auto e = std::dextents<I, 2>(n, n);
+  auto e = stdlinalg::detail::mds::dextents<I, 2>(n, n);
   std::vector<T> data(std::size_t(n) * std::size_t(n));
   auto p = data.data();
-  std::mdspan<T, std::dextents<I, 2>> out(p, e);
+  stdlinalg::detail::mds::mdspan<T, stdlinalg::detail::mds::dextents<I, 2>> out(p, e);
   constexpr bool upper = std::is_same_v<Triangle, stdlinalg::upper_triangle_t>;
   for (I i = 0; i < n; i++) {
     for (I j = 0; j < n; j++) {
       if (i == j) {
         if (kind == matrix_kind::triangular &&
             std::is_same_v<Diagonal, stdlinalg::implicit_unit_diagonal_t>) {
-          out[i, j] = T(1);
+          stdlinalg::detail::at(out, i, j) = T(1);
         } else if (kind == matrix_kind::hermitian) {
-          out[i, j] = T(stdlinalg::detail::real_if_needed(a[i, i]));
+          stdlinalg::detail::at(out, i, j) =
+              T(stdlinalg::detail::real_if_needed(stdlinalg::detail::at(a, i, i)));
         } else {
-          out[i, j] = a[i, i];
+          stdlinalg::detail::at(out, i, j) = stdlinalg::detail::at(a, i, i);
         }
       } else if (upper ? i < j : i > j) {
-        out[i, j] = a[i, j];
+        stdlinalg::detail::at(out, i, j) = stdlinalg::detail::at(a, i, j);
       } else if (kind == matrix_kind::symmetric) {
-        out[i, j] = a[j, i];
+        stdlinalg::detail::at(out, i, j) = stdlinalg::detail::at(a, j, i);
       } else if (kind == matrix_kind::hermitian) {
-        out[i, j] = stdlinalg::detail::conj_if_needed(a[j, i]);
+        stdlinalg::detail::at(out, i, j) =
+            stdlinalg::detail::conj_if_needed(stdlinalg::detail::at(a, j, i));
       } else {
-        out[i, j] = T{};
+        stdlinalg::detail::at(out, i, j) = T{};
       }
     }
   }
-  return owned<T, std::dextents<I, 2>, std::layout_right>{std::move(data), out};
+  return owned<T, stdlinalg::detail::mds::dextents<I, 2>, stdlinalg::detail::mds::layout_right>{
+      std::move(data), out};
 }
 
 template <class A, class X, class Y>
@@ -257,7 +262,7 @@ void ref_gemv(A a, X x, Y y) {
   for (IY i = 0; i < y.extent(0); i++) {
     T s{};
     for (IX j = 0; j < x.extent(0); j++) {
-      s += a[i, j] * x[j];
+      s += stdlinalg::detail::at(a, i, j) * x[j];
     }
     y[i] = s;
   }
@@ -272,9 +277,9 @@ void ref_gemm(A a, B b, C c) {
     for (IC j = 0; j < c.extent(1); j++) {
       T s{};
       for (IA k = 0; k < a.extent(1); k++) {
-        s += a[i, k] * b[k, j];
+        s += stdlinalg::detail::at(a, i, k) * stdlinalg::detail::at(b, k, j);
       }
-      c[i, j] = s;
+      stdlinalg::detail::at(c, i, j) = s;
     }
   }
 }
@@ -308,9 +313,11 @@ template <class A, class B>
         }
       } else {
         for (I j = 0; j < a.extent(1); j++) {
-          if (!close<typename A::value_type>(a[i, j], b[i, j], n)) {
+          if (!close<typename A::value_type>(stdlinalg::detail::at(a, i, j),
+                                             stdlinalg::detail::at(b, i, j), n)) {
             return ::testing::AssertionFailure()
-                   << "at (" << i << ", " << j << "): " << a[i, j] << " vs " << b[i, j];
+                   << "at (" << i << ", " << j << "): " << stdlinalg::detail::at(a, i, j) << " vs "
+                   << stdlinalg::detail::at(b, i, j);
           }
         }
       }
@@ -363,7 +370,7 @@ void fill_mat2(A a, int seed) {
       a[i] = block(i, I(i + 1));
     } else {
       for (I j = 0; j < a.extent(1); j++) {
-        a[i, j] = block(i, j);
+        stdlinalg::detail::at(a, i, j) = block(i, j);
       }
     }
   }

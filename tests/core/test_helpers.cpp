@@ -1,9 +1,9 @@
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <array>
 #include <complex>
 #include <execution>
-#include <mdspan>
 #include <memory>
 #include <type_traits>
 #include <vector>
@@ -14,13 +14,13 @@
 namespace d = stdlinalg::detail;
 using std::complex;
 
-using V = std::mdspan<double, std::dextents<int, 1>>;
-using CV = std::mdspan<const double, std::dextents<int, 1>>;
-using M = std::mdspan<double, std::dextents<int, 2>>;
-using CM = std::mdspan<const double, std::dextents<int, 2>>;
-using T3 = std::mdspan<double, std::dextents<int, 3>>;
-using S3 = std::mdspan<double, std::extents<int, 3>>;
-using S4 = std::mdspan<double, std::extents<int, 4>>;
+using V = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 1>>;
+using CV = stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::dextents<int, 1>>;
+using M = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>>;
+using CM = stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::dextents<int, 2>>;
+using T3 = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 3>>;
+using S3 = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::extents<int, 3>>;
+using S4 = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::extents<int, 4>>;
 
 static_assert(d::is_mdspan<V> && !d::is_mdspan<double> && !d::is_mdspan<std::array<double, 3>>);
 
@@ -47,9 +47,9 @@ static_assert(d::compatible_static_extents<V, S3>(0, 0) &&
               !d::compatible_static_extents<S3, S4>(0, 0));
 static_assert(d::possibly_addable<S3, V, S3>() && !d::possibly_addable<S3, S4, V>());
 
-using S23 = std::mdspan<double, std::extents<int, 2, 3>>;
-using S32 = std::mdspan<double, std::extents<int, 3, 2>>;
-using S2 = std::mdspan<double, std::extents<int, 2>>;
+using S23 = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::extents<int, 2, 3>>;
+using S32 = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::extents<int, 3, 2>>;
+using S2 = stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::extents<int, 2>>;
 static_assert(d::possibly_multipliable<S23, S3, S2>() && !d::possibly_multipliable<S23, S2, S2>());
 static_assert(d::possibly_multipliable<S2, S23, S3>() && !d::possibly_multipliable<S3, S23, S3>());
 static_assert(d::possibly_multipliable<S23, S32, M>() && !d::possibly_multipliable<S23, S23, M>());

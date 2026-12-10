@@ -1,8 +1,8 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <complex>
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <vector>
 
@@ -45,9 +45,9 @@ auto reference(A a, auto t, X x) {
   std::vector<T> y(std::size_t(x.extent(0)));
   for (int i = 0; i < int(a.extent(0)); i++) {
     for (int j = 0; j < int(a.extent(1)); j++) {
-      T h = i == j             ? real_if_complex(T(a[i, i]))
-            : lower == (j < i) ? T(a[i, j])
-                               : conj_if_complex(T(a[j, i]));
+      T h = i == j             ? real_if_complex(T(stdlinalg::detail::at(a, i, i)))
+            : lower == (j < i) ? T(stdlinalg::detail::at(a, i, j))
+                               : conj_if_complex(T(stdlinalg::detail::at(a, j, i)));
       y[std::size_t(i)] += h * x[j];
     }
   }
@@ -59,11 +59,12 @@ void check(Extents e, auto t) {
   int n = int(e.extent(0));
   auto [a, A] = test::make<T, Layout>(e, 1);  // complex diagonals have nonzero imaginary parts
   test::poison_unused(A, t, stdlinalg::explicit_diagonal);  // NaN outside t
-  auto [x, X] = test::make<T, std::layout_stride>(std::dextents<int, 1>(n), 2);
-  auto [y, Y] = test::make<T>(std::dextents<int, 1>(n), 3);
-  auto [z, Z] = test::make<T>(std::dextents<int, 1>(n), 4);
+  auto [x, X] = test::make<T, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<int, 1>(n), 2);
+  auto [y, Y] = test::make<T>(stdlinalg::detail::mds::dextents<int, 1>(n), 3);
+  auto [z, Z] = test::make<T>(stdlinalg::detail::mds::dextents<int, 1>(n), 4);
   auto r = reference(A, t, X);
-  auto R = std::mdspan(r.data(), n);
+  auto R = stdlinalg::detail::mds::mdspan(r.data(), n);
 
   hermitian_matrix_vector_product(A, t, X, Z);
   EXPECT_LINALG_NEAR(Z, R, n);
@@ -80,19 +81,19 @@ void check(Extents e, auto t) {
 template <class T, class Extents>
 void check_all(Extents e) {
   auto layouts = [&](auto t) {
-    check<T, std::layout_left>(e, t);
-    check<T, std::layout_right>(e, t);
-    check<T, std::layout_stride>(e, t);
+    check<T, stdlinalg::detail::mds::layout_left>(e, t);
+    check<T, stdlinalg::detail::mds::layout_right>(e, t);
+    check<T, stdlinalg::detail::mds::layout_stride>(e, t);
   };
   layouts(lower_triangle);
   layouts(upper_triangle);
 }
 
 TYPED_TEST(Hemv, MatchesReference) {
-  check_all<TypeParam>(std::dextents<int, 2>(9, 9));
-  check_all<TypeParam>(std::extents<int, 4, 4>{});
-  check_all<TypeParam>(std::dextents<int, 2>(1, 1));
-  check_all<TypeParam>(std::dextents<int, 2>(0, 0));
+  check_all<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(9, 9));
+  check_all<TypeParam>(stdlinalg::detail::mds::extents<int, 4, 4>{});
+  check_all<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(1, 1));
+  check_all<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(0, 0));
 }
 
 // The two triangles of a Hermitian matrix give the same product, and the imaginary part of the
@@ -101,10 +102,12 @@ TEST(Hemv, BothTrianglesAgree) {
   using cd = std::complex<double>;
   // H = [[2, 1-i], [1+i, 3]]; the diagonal's imaginary parts must be ignored
   std::vector<cd> h{{2, 5}, {1, -1}, {1, 1}, {3, -7}}, x{{1, 0}, {0, 1}}, y(2), z(2);
-  auto H = std::mdspan(h.data(), 2, 2);
-  auto X = std::mdspan(x.data(), 2);
-  hermitian_matrix_vector_product(H, upper_triangle, X, std::mdspan(y.data(), 2));
-  hermitian_matrix_vector_product(H, lower_triangle, X, std::mdspan(z.data(), 2));
+  auto H = stdlinalg::detail::mds::mdspan(h.data(), 2, 2);
+  auto X = stdlinalg::detail::mds::mdspan(x.data(), 2);
+  hermitian_matrix_vector_product(H, upper_triangle, X,
+                                  stdlinalg::detail::mds::mdspan(y.data(), 2));
+  hermitian_matrix_vector_product(H, lower_triangle, X,
+                                  stdlinalg::detail::mds::mdspan(z.data(), 2));
   std::vector<cd> expect{cd(2, 0) + cd(1, -1) * cd(0, 1), cd(1, 1) + cd(3, 0) * cd(0, 1)};
   EXPECT_EQ(y, expect);
   EXPECT_EQ(z, expect);
@@ -112,10 +115,12 @@ TEST(Hemv, BothTrianglesAgree) {
 
 TEST(Hemv, StaticExtentsAndConstInputs) {
   std::vector<double> a{1, 2, 0, 3}, x{1, 1}, y{10, 20}, z(2);
-  std::mdspan<const double, std::extents<int, 2, 2>> A(a.data());
-  std::mdspan<const double, std::extents<int, 2>> X(x.data());
-  std::mdspan<const double, std::dextents<std::size_t, 1>> Y(y.data(), 2);
-  std::mdspan<double, std::extents<int, 2>> Z(z.data());
+  stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::extents<int, 2, 2>> A(
+      a.data());
+  stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::extents<int, 2>> X(x.data());
+  stdlinalg::detail::mds::mdspan<const double, stdlinalg::detail::mds::dextents<std::size_t, 1>> Y(
+      y.data(), 2);
+  stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::extents<int, 2>> Z(z.data());
   hermitian_matrix_vector_product(A, upper_triangle, X, Z);  // [[1, 2], [2, 3]]
   EXPECT_EQ(z, (std::vector<double>{3, 5}));
   hermitian_matrix_vector_product(A, upper_triangle, X, Y, Z);
@@ -127,15 +132,16 @@ template <class Layout>
 void check_order(auto t) {
   using test::mat2;
   std::vector<mat2> a(16), x(4), y(4);
-  std::mdspan<mat2, std::dextents<int, 2>, Layout> A(a.data(), 4, 4);
-  auto X = std::mdspan(x.data(), 4);
+  stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<int, 2>, Layout> A(a.data(),
+                                                                                           4, 4);
+  auto X = stdlinalg::detail::mds::mdspan(x.data(), 4);
   test::fill_mat2(A, 1);
   test::fill_mat2(X, 2);
-  hermitian_matrix_vector_product(A, t, X, std::mdspan(y.data(), 4));
+  hermitian_matrix_vector_product(A, t, X, stdlinalg::detail::mds::mdspan(y.data(), 4));
   EXPECT_EQ(y, reference(A, t, X));
 }
 
 TEST(Hemv, KeepsProductOrder) {
-  check_order<std::layout_left>(lower_triangle);
-  check_order<std::layout_right>(upper_triangle);
+  check_order<stdlinalg::detail::mds::layout_left>(lower_triangle);
+  check_order<stdlinalg::detail::mds::layout_right>(upper_triangle);
 }

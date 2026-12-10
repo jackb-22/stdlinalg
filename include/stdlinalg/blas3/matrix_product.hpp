@@ -3,8 +3,8 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
-#include <mdspan>
 #include <type_traits>
 
 namespace stdlinalg {
@@ -19,17 +19,17 @@ void gemm(InMat1 A, InMat2 B, OutMat C, E... e) {
   using I = typename OutMat::index_type;
   using T = typename OutMat::value_type;
   const I m = C.extent(0), n = C.extent(1), p = static_cast<I>(A.extent(1));
-  if constexpr (std::is_same_v<typename OutMat::layout_type, std::layout_left>) {
+  if constexpr (std::is_same_v<typename OutMat::layout_type, stdlinalg::detail::mds::layout_left>) {
     for (I j = 0; j < n; j++) {
       for (I i = 0; i < m; i++) {
         T c{};
-        ((c = e[i, j]), ...);
-        C[i, j] = c;
+        ((c = stdlinalg::detail::at(e, i, j)), ...);
+        stdlinalg::detail::at(C, i, j) = c;
       }
       for (I k = 0; k < p; k++) {
-        typename InMat2::value_type bkj = B[k, j];
+        typename InMat2::value_type bkj = stdlinalg::detail::at(B, k, j);
         for (I i = 0; i < m; i++) {
-          C[i, j] += A[i, k] * bkj;
+          stdlinalg::detail::at(C, i, j) += stdlinalg::detail::at(A, i, k) * bkj;
         }
       }
     }
@@ -37,13 +37,13 @@ void gemm(InMat1 A, InMat2 B, OutMat C, E... e) {
     for (I i = 0; i < m; i++) {
       for (I j = 0; j < n; j++) {
         T c{};
-        ((c = e[i, j]), ...);
-        C[i, j] = c;
+        ((c = stdlinalg::detail::at(e, i, j)), ...);
+        stdlinalg::detail::at(C, i, j) = c;
       }
       for (I k = 0; k < p; k++) {
-        typename InMat1::value_type aik = A[i, k];
+        typename InMat1::value_type aik = stdlinalg::detail::at(A, i, k);
         for (I j = 0; j < n; j++) {
-          C[i, j] += aik * B[k, j];
+          stdlinalg::detail::at(C, i, j) += aik * stdlinalg::detail::at(B, k, j);
         }
       }
     }

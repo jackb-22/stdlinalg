@@ -1,6 +1,6 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
-#include <mdspan>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -47,7 +47,7 @@ TEST(Adl, TrsmRight) {
   stdlinalg::triangular_matrix_matrix_right_solve(A, stdlinalg::lower_triangle,
                                                   stdlinalg::explicit_diagonal, B, X);
   EXPECT_EQ(user::hijacks, 0);
-  EXPECT_DOUBLE_EQ((X[0, 0]), 1.0);
+  EXPECT_DOUBLE_EQ((stdlinalg::detail::at(X, 0, 0)), 1.0);
 }
 
 TEST(Adl, InPlaceSolves) {

@@ -2,10 +2,10 @@
 
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/transposed.hpp>
 
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -25,12 +25,13 @@ void copy(InObj x, OutObj y) {
     for (I i = 0; i < y.extent(0); i++) {
       y[i] = x[i];
     }
-  } else if constexpr (std::is_same_v<typename OutObj::layout_type, std::layout_left>) {
+  } else if constexpr (std::is_same_v<typename OutObj::layout_type,
+                                      stdlinalg::detail::mds::layout_left>) {
     stdlinalg::copy(stdlinalg::transposed(x), stdlinalg::transposed(y));
   } else {
     for (I i = 0; i < y.extent(0); i++) {
       for (I j = 0; j < y.extent(1); j++) {
-        y[i, j] = x[i, j];
+        stdlinalg::detail::at(y, i, j) = stdlinalg::detail::at(x, i, j);
       }
     }
   }

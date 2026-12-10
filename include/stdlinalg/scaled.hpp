@@ -2,10 +2,10 @@
 
 #include <stdlinalg/detail/accessor_policy.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <concepts>
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 
@@ -28,7 +28,7 @@ namespace stdlinalg {
 
 // [linalg.scaled.scaledaccessor]
 // An mdspan accessor policy that wraps another accessor (the "nested" one, usually
-// std::default_accessor) and multiplies whatever it returns by a scaling factor.
+// stdlinalg::detail::mds::default_accessor) and multiplies whatever it returns by a scaling factor.
 //
 // Because it wraps rather than replaces the original accessor, views stack:
 // scaled(a, scaled(b, x)) has a scaled_accessor nested inside another and reads as a * (b * x).
@@ -47,7 +47,7 @@ class scaled_accessor {
   using reference = std::remove_const_t<element_type>;
 
   // The view reads the same memory as the original, through the same kind of handle (for
-  // std::default_accessor<T>, a T*).
+  // stdlinalg::detail::mds::default_accessor<T>, a T*).
   using data_handle_type = typename NestedAccessor::data_handle_type;
 
   // The accessor to use for a sub-view that starts part-way into the data (see offset below).
@@ -68,9 +68,9 @@ class scaled_accessor {
 
   // Converts between scaled accessors whose nested accessors convert, with the same rules as the
   // nested accessors themselves. For example, a scaled view over double data converts implicitly
-  // to one over const double data, just as std::default_accessor<double> converts to
-  // std::default_accessor<const double>. The conversion is explicit exactly when the nested one
-  // is, and does not exist when the nested one does not.
+  // to one over const double data, just as stdlinalg::detail::mds::default_accessor<double>
+  // converts to stdlinalg::detail::mds::default_accessor<const double>. The conversion is explicit
+  // exactly when the nested one is, and does not exist when the nested one does not.
   template <class OtherNestedAccessor>
     requires std::is_constructible_v<NestedAccessor, const OtherNestedAccessor&>
   explicit(!std::is_convertible_v<OtherNestedAccessor, NestedAccessor>) constexpr scaled_accessor(
@@ -104,9 +104,9 @@ class scaled_accessor {
 
  private:
   ScalingFactor scaling_factor_{};
-  // Most nested accessors (std::default_accessor included) are empty classes. Without this
-  // attribute the member would still take a byte, padded up to the alignment of the scaling
-  // factor, doubling the size of the accessor and of every scaled mdspan.
+  // Most nested accessors (stdlinalg::detail::mds::default_accessor included) are empty classes.
+  // Without this attribute the member would still take a byte, padded up to the alignment of the
+  // scaling factor, doubling the size of the accessor and of every scaled mdspan.
   STDLINALG_NO_UNIQUE_ADDRESS NestedAccessor nested_accessor_{};
 };
 
@@ -115,14 +115,15 @@ class scaled_accessor {
 // extents, layout and data pointer as x; only the accessor changes. Nothing is copied, so this is
 // cheap to call on any size of x. For example, add(scaled(alpha, x), y, y) is BLAS axpy.
 template <class ScalingFactor, class ElementType, class Extents, class Layout, class Accessor>
-constexpr auto scaled(ScalingFactor alpha, std::mdspan<ElementType, Extents, Layout, Accessor> x) {
+constexpr auto scaled(ScalingFactor alpha,
+                      stdlinalg::detail::mds::mdspan<ElementType, Extents, Layout, Accessor> x) {
   // Deviation from N5054: the spec calls this type SA. A local alias named SA hides any global SA
   // in the caller's code, which MSVC reports as warning C4459 (an error under /WX), so it gets a
   // descriptive name instead. The type and the returned expression are unchanged.
   using scaled_accessor_type = scaled_accessor<ScalingFactor, Accessor>;
-  return std::mdspan<typename scaled_accessor_type::element_type, Extents, Layout,
-                     scaled_accessor_type>(x.data_handle(), x.mapping(),
-                                           scaled_accessor_type(alpha, x.accessor()));
+  return stdlinalg::detail::mds::mdspan<typename scaled_accessor_type::element_type, Extents,
+                                        Layout, scaled_accessor_type>(
+      x.data_handle(), x.mapping(), scaled_accessor_type(alpha, x.accessor()));
 }
 
 }  // namespace stdlinalg

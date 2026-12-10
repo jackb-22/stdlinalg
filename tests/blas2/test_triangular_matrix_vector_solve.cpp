@@ -1,7 +1,7 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <algorithm>
-#include <mdspan>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -23,7 +23,9 @@ void condition(A a) {
       if (i != j && stdlinalg::detail::is_layout_blas_packed<typename A::layout_type> && i > j) {
         continue;
       }
-      a[i, j] = i == j ? a[i, j] + T(2) : a[i, j] / test::real_t<T>(a.extent(0));
+      stdlinalg::detail::at(a, i, j) =
+          i == j ? stdlinalg::detail::at(a, i, j) + T(2)
+                 : stdlinalg::detail::at(a, i, j) / test::real_t<T>(a.extent(0));
     }
   }
 }
@@ -32,8 +34,9 @@ template <class T, class Layout, class Extents>
 void check(Extents e, auto t, auto d) {
   int n = int(e.extent(0));
   auto [a, A] = test::make<T, Layout>(e, 1);
-  auto [b, B] = test::make<T, std::layout_stride>(std::dextents<int, 1>(n), 2);
-  auto [x, X] = test::make<T>(std::dextents<int, 1>(n), 3);
+  auto [b, B] = test::make<T, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<int, 1>(n), 2);
+  auto [x, X] = test::make<T>(stdlinalg::detail::mds::dextents<int, 1>(n), 3);
   condition(A);
   test::poison_unused(A, t, d);
 
@@ -42,7 +45,7 @@ void check(Extents e, auto t, auto d) {
   EXPECT_LINALG_NEAR(X, B);
 
   std::vector<T> c(b);
-  auto C = std::mdspan(c.data(), B.mapping());
+  auto C = stdlinalg::detail::mds::mdspan(c.data(), B.mapping());
   triangular_matrix_vector_solve(A, t, d, C);
   triangular_matrix_vector_product(A, t, d, C);
   EXPECT_LINALG_NEAR(C, B);
@@ -53,9 +56,9 @@ void check_all(Extents e) {
   using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
   using stdlinalg::lower_triangle, stdlinalg::upper_triangle;
   auto layouts = [&](auto t, auto d) {
-    check<T, std::layout_left>(e, t, d);
-    check<T, std::layout_right>(e, t, d);
-    check<T, std::layout_stride>(e, t, d);
+    check<T, stdlinalg::detail::mds::layout_left>(e, t, d);
+    check<T, stdlinalg::detail::mds::layout_right>(e, t, d);
+    check<T, stdlinalg::detail::mds::layout_stride>(e, t, d);
   };
   layouts(lower_triangle, explicit_diagonal);
   layouts(lower_triangle, implicit_unit_diagonal);
@@ -64,10 +67,10 @@ void check_all(Extents e) {
 }
 
 TYPED_TEST(Trsv, MultipliesBack) {
-  check_all<TypeParam>(std::dextents<int, 2>(12, 12));
-  check_all<TypeParam>(std::extents<int, 4, 4>{});
-  check_all<TypeParam>(std::dextents<int, 2>(1, 1));
-  check_all<TypeParam>(std::dextents<int, 2>(0, 0));
+  check_all<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(12, 12));
+  check_all<TypeParam>(stdlinalg::detail::mds::extents<int, 4, 4>{});
+  check_all<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(1, 1));
+  check_all<TypeParam>(stdlinalg::detail::mds::dextents<int, 2>(0, 0));
 }
 
 TYPED_TEST(Trsv, PackedLayouts) {
@@ -76,7 +79,7 @@ TYPED_TEST(Trsv, PackedLayouts) {
   using stdlinalg::layout_blas_packed, stdlinalg::lower_triangle, stdlinalg::lower_triangle_t;
   using stdlinalg::upper_triangle, stdlinalg::upper_triangle_t;
   for (int n : {0, 1, 5}) {
-    auto e = std::dextents<int, 2>(n, n);
+    auto e = stdlinalg::detail::mds::dextents<int, 2>(n, n);
     check<TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>>(e, upper_triangle,
                                                                            explicit_diagonal);
     check<TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>>(e, upper_triangle,
@@ -90,26 +93,30 @@ TYPED_TEST(Trsv, PackedLayouts) {
 
 TEST(Trsv, UsesTheGivenDivide) {
   std::vector<double> a{2, 0, 1, 4}, b{2, 9}, x(2);
-  auto A = std::mdspan(a.data(), 2, 2);
+  auto A = stdlinalg::detail::mds::mdspan(a.data(), 2, 2);
   int calls = 0;
   auto divide = [&](double p, double q) {
     calls++;
     return p * (1 / q);
   };
   triangular_matrix_vector_solve(A, stdlinalg::lower_triangle, stdlinalg::explicit_diagonal,
-                                 std::mdspan(b.data(), 2), std::mdspan(x.data(), 2), divide);
+                                 stdlinalg::detail::mds::mdspan(b.data(), 2),
+                                 stdlinalg::detail::mds::mdspan(x.data(), 2), divide);
   EXPECT_EQ(calls, 2);
   EXPECT_EQ(x, (std::vector<double>{1, 2}));
 
   triangular_matrix_vector_solve(A, stdlinalg::lower_triangle, stdlinalg::explicit_diagonal,
-                                 std::mdspan(b.data(), 2), divide);
+                                 stdlinalg::detail::mds::mdspan(b.data(), 2), divide);
   EXPECT_EQ(calls, 4);
   EXPECT_EQ(b, x);
 
   std::vector<double> c{2, 1, 0, 4}, e{2, 9}, y(2);
-  std::mdspan<double, std::dextents<int, 2>, std::layout_left> C(c.data(), 2, 2);
+  stdlinalg::detail::mds::mdspan<double, stdlinalg::detail::mds::dextents<int, 2>,
+                                 stdlinalg::detail::mds::layout_left>
+      C(c.data(), 2, 2);
   triangular_matrix_vector_solve(C, stdlinalg::lower_triangle, stdlinalg::explicit_diagonal,
-                                 std::mdspan(e.data(), 2), std::mdspan(y.data(), 2), divide);
+                                 stdlinalg::detail::mds::mdspan(e.data(), 2),
+                                 stdlinalg::detail::mds::mdspan(y.data(), 2), divide);
   EXPECT_EQ(calls, 6);
   EXPECT_EQ(y, (std::vector<double>{1, 2}));
 }
@@ -118,15 +125,18 @@ template <class Layout>
 void check_order(auto t, auto d) {
   using test::mat2;
   std::vector<mat2> a(25), x(5), b(5), r(5);
-  std::mdspan<mat2, std::dextents<short, 2>, Layout> A(a.data(), short(5), short(5));
-  auto X = std::mdspan<mat2, std::dextents<short, 1>>(x.data(), short(5));
+  stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<short, 2>, Layout> A(
+      a.data(), short(5), short(5));
+  auto X = stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<short, 1>>(
+      x.data(), short(5));
   test::fill_mat2(A, 1);
   test::fill_mat2(X, 2);
-  triangular_matrix_vector_product(A, t, d, X, std::mdspan(b.data(), 5));
-  triangular_matrix_vector_solve(A, t, d, std::mdspan(b.data(), 5), std::mdspan(r.data(), 5),
-                                 test::left_divide);
+  triangular_matrix_vector_product(A, t, d, X, stdlinalg::detail::mds::mdspan(b.data(), 5));
+  triangular_matrix_vector_solve(A, t, d, stdlinalg::detail::mds::mdspan(b.data(), 5),
+                                 stdlinalg::detail::mds::mdspan(r.data(), 5), test::left_divide);
   EXPECT_EQ(r, x);
-  triangular_matrix_vector_solve(A, t, d, std::mdspan(b.data(), 5), test::left_divide);
+  triangular_matrix_vector_solve(A, t, d, stdlinalg::detail::mds::mdspan(b.data(), 5),
+                                 test::left_divide);
   EXPECT_EQ(b, x);
 }
 
@@ -134,8 +144,8 @@ TEST(Trsv, KeepsProductOrder) {
   using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
   using stdlinalg::lower_triangle, stdlinalg::upper_triangle;
   auto all = [](auto t, auto d) {
-    check_order<std::layout_left>(t, d);
-    check_order<std::layout_right>(t, d);
+    check_order<stdlinalg::detail::mds::layout_left>(t, d);
+    check_order<stdlinalg::detail::mds::layout_right>(t, d);
   };
   all(lower_triangle, explicit_diagonal);
   all(lower_triangle, implicit_unit_diagonal);

@@ -1,9 +1,9 @@
 #include <stdlinalg.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 
 #include <cmath>
 #include <complex>
 #include <limits>
-#include <mdspan>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -27,8 +27,9 @@ TYPED_TEST_SUITE(SymHerRank2, test::ValueTypes);
 template <bool Herm, class T, class Layout, class Extents>
 void check(Extents e, auto t) {
   int n = int(e.extent(0));
-  auto [x, X] = test::make<T>(std::dextents<int, 1>(n), 1);
-  auto [y, Y] = test::make<T, std::layout_stride>(std::dextents<int, 1>(n), 2);
+  auto [x, X] = test::make<T>(stdlinalg::detail::mds::dextents<int, 1>(n), 1);
+  auto [y, Y] = test::make<T, stdlinalg::detail::mds::layout_stride>(
+      stdlinalg::detail::mds::dextents<int, 1>(n), 2);
   auto [e_buf, E] = test::make<T, Layout>(e, 3);
   auto [a, A] = test::make<T, Layout>(e, 4);
   test::poison_unused(E, t, stdlinalg::explicit_diagonal);
@@ -36,13 +37,16 @@ void check(Extents e, auto t) {
   auto full_e =
       test::dense(E, t, Herm ? test::matrix_kind::hermitian : test::matrix_kind::symmetric);
   std::vector<T> r_over(std::size_t(n * n)), r_upd(std::size_t(n * n));
-  std::mdspan<T, std::dextents<int, 2>> RO(r_over.data(), n, n), RU(r_upd.data(), n, n);
+  stdlinalg::detail::mds::mdspan<T, stdlinalg::detail::mds::dextents<int, 2>> RO(r_over.data(), n,
+                                                                                 n),
+      RU(r_upd.data(), n, n);
   for (int i = 0; i < n; i++) {
     for (int j = 0; j < n; j++) {
       T yj = Herm ? stdlinalg::detail::conj_if_needed(Y[j]) : Y[j];
       T xj = Herm ? stdlinalg::detail::conj_if_needed(X[j]) : X[j];
-      RO[i, j] = X[i] * yj + Y[i] * xj;
-      RU[i, j] = full_e.view[i, j] + RO[i, j];
+      stdlinalg::detail::at(RO, i, j) = X[i] * yj + Y[i] * xj;
+      stdlinalg::detail::at(RU, i, j) =
+          stdlinalg::detail::at(full_e.view, i, j) + stdlinalg::detail::at(RO, i, j);
     }
   }
 
@@ -83,13 +87,13 @@ void check(Extents e, auto t) {
 
 TYPED_TEST(SymHerRank2, MatchesReference) {
   for (int n : {0, 1, 5}) {
-    auto e = std::dextents<int, 2>(n, n);
-    check<false, TypeParam, std::layout_left>(e, upper_triangle);
-    check<false, TypeParam, std::layout_right>(e, lower_triangle);
-    check<false, TypeParam, std::layout_stride>(e, upper_triangle);
-    check<true, TypeParam, std::layout_left>(e, lower_triangle);
-    check<true, TypeParam, std::layout_right>(e, upper_triangle);
-    check<true, TypeParam, std::layout_stride>(e, lower_triangle);
+    auto e = stdlinalg::detail::mds::dextents<int, 2>(n, n);
+    check<false, TypeParam, stdlinalg::detail::mds::layout_left>(e, upper_triangle);
+    check<false, TypeParam, stdlinalg::detail::mds::layout_right>(e, lower_triangle);
+    check<false, TypeParam, stdlinalg::detail::mds::layout_stride>(e, upper_triangle);
+    check<true, TypeParam, stdlinalg::detail::mds::layout_left>(e, lower_triangle);
+    check<true, TypeParam, stdlinalg::detail::mds::layout_right>(e, upper_triangle);
+    check<true, TypeParam, stdlinalg::detail::mds::layout_stride>(e, lower_triangle);
 
     check<false, TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>>(e,
                                                                                   upper_triangle);
@@ -97,40 +101,46 @@ TYPED_TEST(SymHerRank2, MatchesReference) {
     check<true, TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>>(e, upper_triangle);
     check<true, TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>>(e, lower_triangle);
   }
-  check<false, TypeParam, std::layout_left>(std::extents<int, 3, 3>{}, upper_triangle);
-  check<true, TypeParam, std::layout_right>(std::extents<int, 3, 3>{}, lower_triangle);
+  check<false, TypeParam, stdlinalg::detail::mds::layout_left>(
+      stdlinalg::detail::mds::extents<int, 3, 3>{}, upper_triangle);
+  check<true, TypeParam, stdlinalg::detail::mds::layout_right>(
+      stdlinalg::detail::mds::extents<int, 3, 3>{}, lower_triangle);
 }
 
 TEST(SymHerRank2Extra, HermitianDiagRealAndMat2Order) {
   using C = std::complex<double>;
   std::vector<C> x{{1.0, 2.0}, {-1.0, 0.5}}, y{{2.0, -1.0}, {3.0, 1.0}},
       e(4, C{0.5, std::numeric_limits<double>::quiet_NaN()}), a(4);
-  std::mdspan<C, std::dextents<int, 1>> X(x.data(), 2), Y(y.data(), 2);
-  std::mdspan<C, std::dextents<int, 2>> E(e.data(), 2, 2), A(a.data(), 2, 2);
+  stdlinalg::detail::mds::mdspan<C, stdlinalg::detail::mds::dextents<int, 1>> X(x.data(), 2),
+      Y(y.data(), 2);
+  stdlinalg::detail::mds::mdspan<C, stdlinalg::detail::mds::dextents<int, 2>> E(e.data(), 2, 2),
+      A(a.data(), 2, 2);
   hermitian_matrix_rank_2_update(X, Y, E, A, lower_triangle);
   for (int i = 0; i < 2; i++) {
-    EXPECT_EQ((A[i, i]).imag(), 0.0);
+    EXPECT_EQ((stdlinalg::detail::at(A, i, i)).imag(), 0.0);
   }
 
   using test::mat2;
   std::vector<mat2> mx(3), my(3), ma(9);
-  std::mdspan<mat2, std::dextents<int, 1>> MX(mx.data(), 3), MY(my.data(), 3);
-  std::mdspan<mat2, std::dextents<int, 2>> MA(ma.data(), 3, 3);
+  stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<int, 1>> MX(mx.data(), 3),
+      MY(my.data(), 3);
+  stdlinalg::detail::mds::mdspan<mat2, stdlinalg::detail::mds::dextents<int, 2>> MA(ma.data(), 3,
+                                                                                    3);
   test::fill_mat2(MX, 1);
   test::fill_mat2(MY, 2);
   symmetric_matrix_rank_2_update(MX, MY, MA, lower_triangle);
   for (int i = 0; i < 3; i++) {
     for (int j = 0; j <= i; j++) {
-      EXPECT_EQ((MA[i, j]), (MX[i] * MY[j] + MY[i] * MX[j]));
+      EXPECT_EQ((stdlinalg::detail::at(MA, i, j)), (MX[i] * MY[j] + MY[i] * MX[j]));
     }
   }
 }
 
 TEST(SymHerRank2Death, MismatchedExtents) {
-  auto [x3, X3] = test::make<double>(std::dextents<int, 1>(3));
-  auto [y4, Y4] = test::make<double>(std::dextents<int, 1>(4));
-  auto [a33, A33] = test::make<double>(std::dextents<int, 2>(3, 3));
-  auto [a34, A34] = test::make<double>(std::dextents<int, 2>(3, 4));
+  auto [x3, X3] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(3));
+  auto [y4, Y4] = test::make<double>(stdlinalg::detail::mds::dextents<int, 1>(4));
+  auto [a33, A33] = test::make<double>(stdlinalg::detail::mds::dextents<int, 2>(3, 3));
+  auto [a34, A34] = test::make<double>(stdlinalg::detail::mds::dextents<int, 2>(3, 4));
   EXPECT_PRECONDITION_DEATH(symmetric_matrix_rank_2_update(X3, Y4, A33, upper_triangle));
   EXPECT_PRECONDITION_DEATH(symmetric_matrix_rank_2_update(X3, X3, A34, upper_triangle));
 }

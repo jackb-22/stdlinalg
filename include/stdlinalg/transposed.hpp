@@ -2,12 +2,12 @@
 
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/tags.hpp>
 
 #include <array>
 #include <concepts>
 #include <cstddef>
-#include <mdspan>
 #include <type_traits>
 #include <utility>
 #include <version>
@@ -21,9 +21,10 @@ namespace detail {
 
 // [linalg.transp.helpers]
 template <class IndexType, std::size_t InputExtent0, std::size_t InputExtent1>
-constexpr std::extents<IndexType, InputExtent1, InputExtent0> transpose_extents(
-    const std::extents<IndexType, InputExtent0, InputExtent1>& in) {
-  return std::extents<IndexType, InputExtent1, InputExtent0>(in.extent(1), in.extent(0));
+constexpr stdlinalg::detail::mds::extents<IndexType, InputExtent1, InputExtent0> transpose_extents(
+    const stdlinalg::detail::mds::extents<IndexType, InputExtent0, InputExtent1>& in) {
+  return stdlinalg::detail::mds::extents<IndexType, InputExtent1, InputExtent0>(in.extent(1),
+                                                                                in.extent(0));
 }
 
 template <class InputExtents>
@@ -35,18 +36,18 @@ struct transpose_layout {
 };
 
 template <>
-struct transpose_layout<std::layout_left> {
-  using type = std::layout_right;
+struct transpose_layout<stdlinalg::detail::mds::layout_left> {
+  using type = stdlinalg::detail::mds::layout_right;
 };
 
 template <>
-struct transpose_layout<std::layout_right> {
-  using type = std::layout_left;
+struct transpose_layout<stdlinalg::detail::mds::layout_right> {
+  using type = stdlinalg::detail::mds::layout_left;
 };
 
 template <>
-struct transpose_layout<std::layout_stride> {
-  using type = std::layout_stride;
+struct transpose_layout<stdlinalg::detail::mds::layout_stride> {
+  using type = stdlinalg::detail::mds::layout_stride;
 };
 
 template <class Triangle, class StorageOrder>
@@ -62,7 +63,8 @@ struct transpose_layout<layout_transpose<Layout>> {
   using type = Layout;
 };
 
-#if defined(__cpp_lib_submdspan) && __cpp_lib_submdspan >= 202403L
+#if !defined(STDLINALG_USE_EXPERIMENTAL_MDSPAN) && defined(__cpp_lib_submdspan) && \
+    __cpp_lib_submdspan >= 202403L
 template <std::size_t PaddingValue>
 struct transpose_layout<std::layout_left_padded<PaddingValue>> {
   using type = std::layout_right_padded<PaddingValue>;
@@ -99,6 +101,7 @@ class layout_transpose {
 
   template <class Extents>
   struct mapping {
+    static_assert(detail::is_extents<Extents>);
     static_assert(Extents::rank() == 2);
 
    private:
@@ -162,28 +165,32 @@ class layout_transpose {
 
 // [linalg.transp.transposed]
 template <class ElementType, class Extents, class Layout, class Accessor>
-constexpr auto transposed(std::mdspan<ElementType, Extents, Layout, Accessor> a) {
+constexpr auto transposed(
+    stdlinalg::detail::mds::mdspan<ElementType, Extents, Layout, Accessor> a) {
   static_assert(Extents::rank() == 2);
   using M = typename detail::transpose_layout<Layout>::type::template mapping<
       detail::transpose_extents_t<Extents>>;
   auto e = detail::transpose_extents(a.mapping().extents());
-  auto view = [&](const auto& m) { return std::mdspan(a.data_handle(), m, a.accessor()); };
+  auto view = [&](const auto& m) {
+    return stdlinalg::detail::mds::mdspan(a.data_handle(), m, a.accessor());
+  };
 
-  if constexpr (std::is_same_v<Layout, std::layout_left> ||
-                std::is_same_v<Layout, std::layout_right> ||
+  if constexpr (std::is_same_v<Layout, stdlinalg::detail::mds::layout_left> ||
+                std::is_same_v<Layout, stdlinalg::detail::mds::layout_right> ||
                 detail::is_layout_blas_packed<Layout>) {
     return view(M(e));
-  } else if constexpr (std::is_same_v<Layout, std::layout_stride>) {
+  } else if constexpr (std::is_same_v<Layout, stdlinalg::detail::mds::layout_stride>) {
     return view(M(e, std::array{a.stride(1), a.stride(0)}));
   } else if constexpr (detail::is_layout_transpose<Layout>) {
     return view(a.mapping().nested_mapping());
-#if defined(__cpp_lib_submdspan) && __cpp_lib_submdspan >= 202403L
+#if !defined(STDLINALG_USE_EXPERIMENTAL_MDSPAN) && defined(__cpp_lib_submdspan) && \
+    __cpp_lib_submdspan >= 202403L
   } else if constexpr (detail::padded_stride<Layout> >= 0) {
     // Deviates from N5054's M(e, a.stride(1)) / M(e, a.stride(0)): the stride is not a valid
     // padding value when padding_value is static and does not divide the extent, or when the
     // padded extent is 0 (the constructor requires pad == padding_value and pad > 0). Both
     // branches give the same stride as a. See #55; reported upstream in #56.
-    if constexpr (M::padding_value != std::dynamic_extent) {
+    if constexpr (M::padding_value != stdlinalg::detail::mds::dynamic_extent) {
       return view(M(e));
     } else {
       auto s = a.stride(detail::padded_stride<Layout>);

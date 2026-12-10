@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdlinalg/detail/helpers.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/precision.hpp>
 
 #include <type_traits>
@@ -26,7 +27,7 @@ Scalar matrix_inf_norm(InMat A, Scalar init) {
   for (I i = 0; i < A.extent(0); i++) {
     P s{};
     for (I j = 0; j < A.extent(1); j++) {
-      s += P(detail::abs_if_needed(A[i, j]));
+      s += P(detail::abs_if_needed(stdlinalg::detail::at(A, i, j)));
     }
     if (first || best < s || detail::is_nan(s)) {
       best = s;

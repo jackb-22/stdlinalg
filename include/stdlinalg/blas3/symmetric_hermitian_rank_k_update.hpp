@@ -3,6 +3,7 @@
 #include <stdlinalg/detail/execution.hpp>
 #include <stdlinalg/detail/helpers.hpp>
 #include <stdlinalg/detail/macros.hpp>
+#include <stdlinalg/detail/mdspan.hpp>
 #include <stdlinalg/detail/structured.hpp>
 #include <stdlinalg/detail/triangular.hpp>
 #include <stdlinalg/transposed.hpp>
@@ -44,9 +45,9 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
     ProdT acc{};
     for (KA k = 0; k < k_dim; k++) {
       if constexpr (S == structure::hermitian) {
-        acc += A[i, k] * conj_if_needed(A[j, k]);
+        acc += stdlinalg::detail::at(A, i, k) * conj_if_needed(stdlinalg::detail::at(A, j, k));
       } else {
-        acc += A[i, k] * A[j, k];
+        acc += stdlinalg::detail::at(A, i, k) * stdlinalg::detail::at(A, j, k);
       }
     }
     auto scaled_acc = a * acc;
@@ -56,7 +57,7 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
           if constexpr (sizeof...(E) == 0) {
             return scaled_acc;
           } else {
-            return (..., (real_if_needed(e[i, i]) + scaled_acc));
+            return (..., (real_if_needed(stdlinalg::detail::at(e, i, i)) + scaled_acc));
           }
         }();
         store_herm_diag(C, i, val);
@@ -64,9 +65,9 @@ void sym_her_rankk(Scalar alpha, InMat A, OutMat C, Triangle, E... e) {
       }
     }
     if constexpr (sizeof...(E) == 0) {
-      C[i, j] = scaled_acc;
+      stdlinalg::detail::at(C, i, j) = scaled_acc;
     } else {
-      ((C[i, j] = e[i, j] + scaled_acc), ...);
+      ((stdlinalg::detail::at(C, i, j) = stdlinalg::detail::at(e, i, j) + scaled_acc), ...);
     }
   };
 
