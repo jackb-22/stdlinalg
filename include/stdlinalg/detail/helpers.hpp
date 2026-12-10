@@ -207,6 +207,12 @@ template <class T>
 concept scalar = std::semiregular<T> && (!is_mdspan<T>) && (!std::is_execution_policy_v<T>);
 
 // [linalg.helpers.mandates], mandates
+template <class T>
+constexpr bool is_extents = false;
+
+template <class I, std::size_t... E>
+constexpr bool is_extents<stdlinalg::detail::mds::extents<I, E...>> = true;
+
 template <class MDS1, class MDS2>
   requires(is_mdspan<MDS1> && is_mdspan<MDS2>)
 constexpr bool compatible_static_extents(std::size_t r1, std::size_t r2) {

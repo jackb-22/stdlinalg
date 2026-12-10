@@ -33,7 +33,7 @@ Scalar vector_two_norm(InVec v, Scalar init) {
 template <detail::in_vector InVec>
 auto vector_two_norm(InVec v) {
   using A = decltype(detail::abs_if_needed(std::declval<typename InVec::value_type>()));
-  return vector_two_norm(v, decltype(std::declval<A>() * std::declval<A>()){});
+  return stdlinalg::vector_two_norm(v, decltype(std::declval<A>() * std::declval<A>()){});
 }
 
 }  // namespace stdlinalg

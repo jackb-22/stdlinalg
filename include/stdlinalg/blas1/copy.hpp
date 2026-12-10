@@ -27,7 +27,7 @@ void copy(InObj x, OutObj y) {
     }
   } else if constexpr (std::is_same_v<typename OutObj::layout_type,
                                       stdlinalg::detail::mds::layout_left>) {
-    copy(transposed(x), transposed(y));
+    stdlinalg::copy(stdlinalg::transposed(x), stdlinalg::transposed(y));
   } else {
     for (I i = 0; i < y.extent(0); i++) {
       for (I j = 0; j < y.extent(1); j++) {

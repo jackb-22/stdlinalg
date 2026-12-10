@@ -101,6 +101,7 @@ class layout_transpose {
 
   template <class Extents>
   struct mapping {
+    static_assert(detail::is_extents<Extents>);
     static_assert(Extents::rank() == 2);
 
    private:

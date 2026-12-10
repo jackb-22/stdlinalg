@@ -105,3 +105,14 @@ TEST(Support, PoisonUnused) {
   EXPECT_FALSE(std::isnan(B[1, 1]));
   EXPECT_FALSE(std::isnan(B[2, 0]));
 }
+
+TEST(Support, IntegralAndRowStride) {
+  auto [i, I] = test::make<int, test::layout_stride_row>(std::dextents<int, 2>(3, 2));
+  EXPECT_EQ(I.stride(1), 2);
+  EXPECT_EQ(I.stride(0), 4);
+  EXPECT_EQ(i.size(), 11u);
+}
+
+TEST(SupportDeath, PreconditionDeathTriggers) {
+  EXPECT_PRECONDITION_DEATH(STDLINALG_PRECONDITION(false));
+}

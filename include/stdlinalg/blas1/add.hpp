@@ -22,7 +22,7 @@ void add(InObj1 x, InObj2 y, OutObj z) {
     }
   } else if constexpr (std::is_same_v<typename OutObj::layout_type,
                                       stdlinalg::detail::mds::layout_left>) {
-    add(transposed(x), transposed(y), transposed(z));
+    stdlinalg::add(stdlinalg::transposed(x), stdlinalg::transposed(y), stdlinalg::transposed(z));
   } else {
     for (I i = 0; i < z.extent(0); i++) {
       for (I j = 0; j < z.extent(1); j++) {

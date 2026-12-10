@@ -88,7 +88,7 @@ template <detail::in_matrix InMat, detail::triangle Triangle,
           detail::diagonal_storage DiagonalStorage, detail::in_vector InVec,
           detail::out_vector OutVec>
 void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InVec b, OutVec x) {
-  triangular_matrix_vector_solve(A, t, d, b, x, std::divides<void>{});
+  stdlinalg::triangular_matrix_vector_solve(A, t, d, b, x, std::divides<void>{});
 }
 
 template <detail::in_matrix InMat, detail::triangle Triangle,
@@ -106,7 +106,7 @@ void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InOu
 template <detail::in_matrix InMat, detail::triangle Triangle,
           detail::diagonal_storage DiagonalStorage, detail::inout_vector InOutVec>
 void triangular_matrix_vector_solve(InMat A, Triangle t, DiagonalStorage d, InOutVec b) {
-  triangular_matrix_vector_solve(A, t, d, b, std::divides<void>{});
+  stdlinalg::triangular_matrix_vector_solve(A, t, d, b, std::divides<void>{});
 }
 
 }  // namespace stdlinalg

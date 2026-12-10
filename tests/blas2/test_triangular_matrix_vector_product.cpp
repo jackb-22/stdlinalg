@@ -81,6 +81,24 @@ TYPED_TEST(Trmv, MatchesReference) {
   check_all<TypeParam>(std::dextents<int, 2>(0, 0));
 }
 
+TYPED_TEST(Trmv, PackedLayouts) {
+  using stdlinalg::column_major_t, stdlinalg::row_major_t;
+  using stdlinalg::explicit_diagonal, stdlinalg::implicit_unit_diagonal;
+  using stdlinalg::layout_blas_packed, stdlinalg::lower_triangle, stdlinalg::lower_triangle_t;
+  using stdlinalg::upper_triangle, stdlinalg::upper_triangle_t;
+  for (int n : {0, 1, 5}) {
+    auto e = std::dextents<int, 2>(n, n);
+    check<TypeParam, layout_blas_packed<upper_triangle_t, column_major_t>>(e, upper_triangle,
+                                                                           explicit_diagonal);
+    check<TypeParam, layout_blas_packed<upper_triangle_t, row_major_t>>(e, upper_triangle,
+                                                                        implicit_unit_diagonal);
+    check<TypeParam, layout_blas_packed<lower_triangle_t, column_major_t>>(e, lower_triangle,
+                                                                           implicit_unit_diagonal);
+    check<TypeParam, layout_blas_packed<lower_triangle_t, row_major_t>>(e, lower_triangle,
+                                                                        explicit_diagonal);
+  }
+}
+
 template <class Layout>
 void check_order(auto t, auto d) {
   using test::mat2;
