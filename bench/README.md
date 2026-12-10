@@ -46,11 +46,21 @@ Intel i7-10810U, one thread (OpenBLAS pinned to one), GCC 16.2, Release. Measure
 | `netlib_dtrmv` | O(N^2) | 2.00 | 6400 | 2.27 GFLOP/s |  |
 | `netlib_dtrsv` | O(N^2) | 2.07 | 6400 | 1.84 GFLOP/s |  |
 | `netlib_dtrsm` | O(N^3) | 2.95 | 800 | 3.22 GFLOP/s |  |
+| `gemv<std::layout_left>` | O(N^2) | 2.00 | 6400 | 3.69 GFLOP/s |  |
+| `gemv<std::layout_right>` | O(N^2) | 2.00 | 6400 | 1.39 GFLOP/s |  |
+| `gemm<std::layout_left>` | O(N^3) | 3.02 | 800 | 5.65 GFLOP/s |  |
+| `gemm<std::layout_right>` | O(N^3) | 3.04 | 800 | 5.74 GFLOP/s |  |
+| `openblas_dgemv` | O(N^2) | 2.21 | 6400 | 3.66 GFLOP/s |  |
+| `openblas_dgemm` | O(N^3) | 2.95 | 800 | 36.66 GFLOP/s |  |
+| `netlib_dgemv` | O(N^2) | 2.00 | 6400 | 1.64 GFLOP/s |  |
+| `netlib_dgemm` | O(N^3) | 2.99 | 800 | 1.94 GFLOP/s |  |
 
 - **Slope** is the least-squares slope of log(time) against log(n) over the largest half of the
   sizes: 1 is linear, 2 quadratic, 3 cubic. **Best fit** is Google Benchmark's choice among
   O(1), O(lg N), O(N), O(N lg N), O(N²) and O(N³); it can't separate neighbours like O(N) and
   O(N lg N) over these ranges, so read the slope. Rates are at the largest size.
+- `matrix_vector_product` on column-major input matches OpenBLAS `dgemv` and runs 2.2× Netlib;
+  `matrix_product` is cubic and 2.9× Netlib. Products are measured 2026-12-09 on the same machine.
 - `trsm` is cubic (slope 2.94–3.01) for every side and layout, and 1.4–1.8× faster than Netlib.
   OpenBLAS is 6–8× faster again, through blocking into matrix products and SIMD.
 - Its **residual** is the worst ‖A x − b‖ / ‖b‖ over the columns, in units of machine epsilon,
