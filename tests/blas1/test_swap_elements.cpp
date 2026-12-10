@@ -171,11 +171,79 @@ TEST(SwapExtra, Constraints) {
 TEST(SwapExtra, AdlNotHijacked) {
   user::hijacks = 0;
   std::vector<double> a{1, 2, 3, 4}, b{5, 6, 7, 8};
-  user::ML A(a.data(), 2, 2), B(b.data(), 2, 2);
+  user::ML::mapping_type m(std::dextents<int, 2>(2, 2));
+  user::ML A(a.data(), m, user::acc<double>()), B(b.data(), m, user::acc<double>());
+  ASSERT_EQ(A.extents(), m.extents());
+  ASSERT_EQ(B.extents(), m.extents());
   swap_elements(A, B);
   EXPECT_EQ(user::hijacks, 0);
   EXPECT_EQ(a, (std::vector<double>{5, 6, 7, 8}));
   EXPECT_EQ(b, (std::vector<double>{1, 2, 3, 4}));
+}
+
+// Temporary: shows which mdspan constructors keep their extents with an empty custom accessor.
+namespace diag {
+
+template <class T>
+struct acc_user_ctor {
+  using offset_policy = acc_user_ctor;
+  using element_type = T;
+  using reference = T&;
+  using data_handle_type = T*;
+
+  constexpr acc_user_ctor() noexcept {}
+
+  constexpr reference access(data_handle_type p, std::size_t i) const noexcept { return p[i]; }
+  constexpr data_handle_type offset(data_handle_type p, std::size_t i) const noexcept {
+    return p + i;
+  }
+};
+
+}  // namespace diag
+
+TEST(SwapExtra, MsvcDiag) {
+  using E = std::dextents<int, 2>;
+  using Plain = std::mdspan<double, E, std::layout_left>;
+  using UserCtor = std::mdspan<double, E, std::layout_left, diag::acc_user_ctor<double>>;
+  std::vector<double> a(258 * 4);
+  E e(258, 4);
+
+  EXPECT_EQ(sizeof(user::ML), sizeof(Plain));
+
+  user::ML pack(a.data(), 258, 4);
+  EXPECT_EQ(pack.extent(0), 258) << "pack";
+  EXPECT_EQ(pack.extent(1), 4) << "pack";
+  EXPECT_EQ(pack.data_handle(), a.data()) << "pack";
+
+  user::ML from_extents(a.data(), e);
+  EXPECT_EQ(from_extents.extent(0), 258) << "extents";
+  EXPECT_EQ(from_extents.extent(1), 4) << "extents";
+  EXPECT_EQ(from_extents.data_handle(), a.data()) << "extents";
+
+  user::ML from_mapping(a.data(), user::ML::mapping_type(e));
+  EXPECT_EQ(from_mapping.extent(0), 258) << "mapping";
+  EXPECT_EQ(from_mapping.extent(1), 4) << "mapping";
+  EXPECT_EQ(from_mapping.data_handle(), a.data()) << "mapping";
+
+  user::ML from_accessor(a.data(), user::ML::mapping_type(e), user::acc<double>());
+  EXPECT_EQ(from_accessor.extent(0), 258) << "accessor";
+  EXPECT_EQ(from_accessor.extent(1), 4) << "accessor";
+  EXPECT_EQ(from_accessor.data_handle(), a.data()) << "accessor";
+
+  user::ML copied = from_accessor;
+  EXPECT_EQ(copied.extent(0), 258) << "copy";
+  EXPECT_EQ(copied.extent(1), 4) << "copy";
+  EXPECT_EQ(copied.data_handle(), a.data()) << "copy";
+
+  auto t = stdlinalg::transposed(from_accessor);
+  EXPECT_EQ(t.extent(0), 4) << "transposed";
+  EXPECT_EQ(t.extent(1), 258) << "transposed";
+  EXPECT_EQ(t.data_handle(), a.data()) << "transposed";
+
+  UserCtor user_ctor(a.data(), 258, 4);
+  EXPECT_EQ(user_ctor.extent(0), 258) << "user-provided default constructor";
+  EXPECT_EQ(user_ctor.extent(1), 4) << "user-provided default constructor";
+  EXPECT_EQ(user_ctor.data_handle(), a.data()) << "user-provided default constructor";
 }
 
 #ifndef NDEBUG
