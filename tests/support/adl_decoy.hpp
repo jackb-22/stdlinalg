@@ -99,4 +99,9 @@ inline double vector_abs_sum(VR v, double init) {
     return stdlinalg::matrix_one_norm(a, init);
   }
 
+  inline double matrix_inf_norm(MR a, double init) {
+    ++hijacks;
+    return stdlinalg::matrix_inf_norm(a, init);
+  }
+
 }  // namespace user
