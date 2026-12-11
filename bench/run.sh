@@ -11,9 +11,10 @@ done
 r=build/results
 mkdir -p $r
 for s in blas1 triangular products structured; do
-  build/bench-OpenBLAS/bench/bench_$s --benchmark_out=$r/$s.json --benchmark_out_format=json
-  build/bench-Generic/bench/bench_$s --benchmark_filter=cblas --benchmark_out=$r/$s-netlib.json \
+  build/bench-OpenBLAS/bench/bench_$s --benchmark_repetitions=3 --benchmark_out=$r/$s.json \
     --benchmark_out_format=json
+  build/bench-Generic/bench/bench_$s --benchmark_filter=cblas --benchmark_repetitions=3 \
+    --benchmark_out=$r/$s-netlib.json --benchmark_out_format=json
 done
 
 bench/summarize.py openblas=$r/blas1.json netlib=$r/blas1-netlib.json \
