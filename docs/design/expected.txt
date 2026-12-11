@@ -1,0 +1,6 @@
+S1 dot = 32, y = 6 9 12
+S2 y = 6 15
+S3 max |X - X_want| = 0
+S4 At is 3x2, same data: 1
+S6 vector_two_norm = 1.41421e+200, naive = inf
+S7 y = 10 14 18
