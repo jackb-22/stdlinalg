@@ -3,7 +3,7 @@
 ## One-time setup
 
 ```sh
-git clone https://github.com/dan-niedfeldt/stdlinalg && cd stdlinalg
+git clone https://github.com/jackb-22/stdlinalg && cd stdlinalg
 pipx install pre-commit && pre-commit install   # formats your code on every commit
 cmake --workflow --preset dev                    # should build and pass
 ```
@@ -13,7 +13,7 @@ Point your editor's clangd at `build/dev/compile_commands.json`, or symlink it t
 
 ## Workflow
 
-1. **Pick an issue.** Start with [Foundation](https://github.com/dan-niedfeldt/stdlinalg/milestone/1).
+1. **Pick an issue.** Start with [Foundation](https://github.com/jackb-22/stdlinalg/milestone/1).
    Issues labelled `blocking` come first. Assign yourself, so two people never work on the same issue.
 2. **Branch** from an up-to-date `main`: `git switch -c <type>/<issue>-<short-name>`, for example
    `feat/13-dot`.
