@@ -13,12 +13,8 @@ namespace stdlinalg {
 
 namespace detail {
 
-// C[i, j] = start(i, j) + the (i, j) element of A B, for A triangular. multiply(a, b) multiplies
-// an element of A by one of B.
-//
-// Rows of C are finished in an order (bottom to top if A is lower triangular, top to bottom if
-// upper) in which no row of B is needed again once the same row of C has been written. So C may
-// be B, and that is how the in-place products work.
+// C = start + A B, for A triangular. C may be B: no row of B is read again once the same row of C
+// has been written.
 template <class InMat1, class Triangle, class DiagonalStorage, class InMat2, class OutMat,
           class Start, class Multiply>
 void trmm(InMat1 A, Triangle, DiagonalStorage, InMat2 B, OutMat C, Start start, Multiply multiply) {
@@ -26,7 +22,7 @@ void trmm(InMat1 A, Triangle, DiagonalStorage, InMat2 B, OutMat C, Start start, 
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
   const I n = C.extent(0), m = C.extent(1);
 
-  // C[i, j] = start(i, j) + A[i, i] B[i, j], the one term that involves the diagonal
+  // C[i, j] = start(i, j) + A[i, i] B[i, j]
   auto begin_element = [&](I i, I j) {
     const typename InMat2::value_type b = B[i, j];
     typename OutMat::value_type c{};
@@ -40,8 +36,6 @@ void trmm(InMat1 A, Triangle, DiagonalStorage, InMat2 B, OutMat C, Start start, 
   };
 
   if constexpr (std::is_same_v<typename OutMat::layout_type, std::layout_left>) {
-    // One column of C at a time, adding B[k, j] times column k of A, so that the innermost loop
-    // walks down columns.
     for (I j = 0; j < m; j++) {
       for (I s = 0; s < n; s++) {
         const I k = lower ? I(n - 1 - s) : s;
@@ -53,8 +47,6 @@ void trmm(InMat1 A, Triangle, DiagonalStorage, InMat2 B, OutMat C, Start start, 
       }
     }
   } else {
-    // One row of C at a time, adding A[i, k] times row k of B, so that the innermost loop walks
-    // along rows.
     for (I s = 0; s < n; s++) {
       const I i = lower ? I(n - 1 - s) : s;
       for (I j = 0; j < m; j++) {
@@ -70,7 +62,6 @@ void trmm(InMat1 A, Triangle, DiagonalStorage, InMat2 B, OutMat C, Start start, 
   }
 }
 
-// C = start + A B, for A triangular
 template <class InMat1, class Triangle, class DiagonalStorage, class InMat2, class OutMat,
           class Start>
 void trmm_left(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat C, Start start) {
@@ -81,8 +72,7 @@ void trmm_left(InMat1 A, Triangle t, DiagonalStorage d, InMat2 B, OutMat C, Star
   detail::trmm(A, t, d, B, C, start, [](const auto& a, const auto& b) { return a * b; });
 }
 
-// C = start + A B, for B triangular. This is C^T = start^T + B^T A^T, where B^T is triangular and
-// comes first, but with the elements still multiplied in their original order.
+// For B triangular, C = start + A B is C^T = start^T + B^T A^T
 template <class InMat1, class InMat2, class Triangle, class DiagonalStorage, class OutMat,
           class Start>
 void trmm_right(InMat1 A, InMat2 B, Triangle, DiagonalStorage d, OutMat C, Start start) {
@@ -98,7 +88,6 @@ void trmm_right(InMat1 A, InMat2 B, Triangle, DiagonalStorage d, OutMat C, Start
       [](const auto& b, const auto& a) { return a * b; });
 }
 
-// The start of a product that has nothing to add to
 template <class T>
 struct from_zero {
   T operator()(auto, auto) const { return T{}; }
@@ -107,8 +96,7 @@ struct from_zero {
 }  // namespace detail
 
 // [linalg.algs.blas3.xxmm]
-// Overwriting triangular matrix-matrix product C = A B (BLAS xTRMM). t and d describe the matrix
-// right before them: only triangle t of it is read, and not its diagonal if d says it is all ones.
+// Overwriting triangular matrix-matrix product C = A B (BLAS xTRMM).
 template <detail::in_matrix InMat1, detail::triangle Triangle,
           detail::diagonal_storage DiagonalStorage, detail::in_matrix InMat2,
           detail::out_matrix OutMat>

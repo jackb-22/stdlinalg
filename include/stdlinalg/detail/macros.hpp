@@ -6,9 +6,7 @@
 #define STDLINALG_PRECONDITION(...) assert((__VA_ARGS__))
 #endif
 
-// Lets an empty data member (such as std::default_accessor) take up no space. MSVC accepts the
-// standard [[no_unique_address]] but ignores it for ABI reasons, and honours only its own
-// spelling.
+// MSVC ignores the standard spelling
 #if defined(_MSC_VER)
 #define STDLINALG_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
 #else

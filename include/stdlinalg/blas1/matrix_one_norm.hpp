@@ -12,8 +12,7 @@ namespace stdlinalg {
 
 namespace detail {
 
-// Zero, in the type used to add up absolute values of T for a result of type Scalar: at least as
-// wide as both, so that the sum is no less precise than Scalar and small integers do not wrap.
+// Zero in the type to accumulate in, at least as wide as both |T| and Scalar
 template <class T, class Scalar>
 constexpr auto abs_sum_zero() {
   using Abs = std::remove_cvref_t<decltype(abs_if_needed(std::declval<T>()))>;
@@ -25,7 +24,6 @@ constexpr auto abs_sum_zero() {
   }
 }
 
-// abs-if-needed(a) as a Sum
 template <class Sum, class T>
 Sum abs_as(const T& a) {
   if constexpr (floating_or_complex<T> && !std::is_floating_point_v<T> &&
@@ -39,7 +37,7 @@ Sum abs_as(const T& a) {
 }  // namespace detail
 
 // [linalg.algs.blas1.matonenorm]
-// init + the one norm of A, which is the largest of its columns' sums of |A[i, j]|.
+// init + the largest column sum of |A[i, j]|.
 template <detail::in_matrix InMat, detail::scalar Scalar>
 Scalar matrix_one_norm(InMat A, Scalar init) {
   using T = typename InMat::value_type;

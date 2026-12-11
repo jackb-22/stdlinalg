@@ -13,15 +13,13 @@ namespace stdlinalg {
 
 namespace detail {
 
-// z += A x for symmetric A stored in triangle t ([linalg.general]). Each element off the diagonal
-// stands for two, A[i, j] and A[j, i], so it is read once and used twice.
+// z += A x, reading each element off the diagonal once and using it twice
 template <class InMat, class Triangle, class InVec, class OutVec>
 void symv(InMat A, Triangle, InVec x, OutVec z) {
   using I = typename InMat::index_type;
   constexpr bool lower = std::is_same_v<Triangle, lower_triangle_t>;
   if constexpr (std::is_same_v<typename InMat::layout_type, std::layout_left>) {
-    // The transpose is the same matrix, stored in the other triangle but by rows, so that the
-    // loops below read it contiguously.
+    // The same matrix, stored by rows in the other triangle
     detail::symv(stdlinalg::transposed(A),
                  std::conditional_t<lower, upper_triangle_t, lower_triangle_t>{}, x, z);
   } else {
@@ -43,8 +41,7 @@ void symv(InMat A, Triangle, InVec x, OutVec z) {
 }  // namespace detail
 
 // [linalg.algs.blas2.symv]
-// Overwriting symmetric matrix-vector product y = A x (BLAS xSYMV, xSPMV). Only triangle t of A is
-// read.
+// Overwriting symmetric matrix-vector product y = A x (BLAS xSYMV, xSPMV).
 template <detail::in_matrix InMat, detail::triangle Triangle, detail::in_vector InVec,
           detail::out_vector OutVec>
 void symmetric_matrix_vector_product(InMat A, Triangle t, InVec x, OutVec y) {
