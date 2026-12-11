@@ -1,0 +1,749 @@
+% stdlinalg design document: the source of docs/design/design.pdf.
+% Build with Overleaf, or locally with `latexmk -pdf main.tex` (biblatex with biber).
+% The code listings come from code/, written by extract.py from snippets.cpp and the library;
+% check.sh compiles and runs every snippet with GCC and Clang. Do not edit code/ by hand.
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{XCharter}
+\usepackage[scaled=0.95,varqu]{zi4}  % Inconsolata for code
+\usepackage{microtype}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[style=numeric-comp,sorting=none,maxbibnames=3]{biblatex}
+\usepackage[hidelinks]{hyperref}
+\addbibresource{references.bib}
+
+\input{code/sources.tex}
+\newcommand{\src}[1]{\csname src#1\endcsname}
+\newcommand{\code}[1]{\texttt{#1}}  % inline code; escape _ as \_
+
+\lstdefinestyle{cpp}{
+  language=C++, morekeywords={concept, requires, constexpr, static_assert, decltype},
+  basicstyle=\ttfamily\small, keywordstyle=\bfseries, commentstyle=\itshape,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  frame=leftline, framerule=0.6pt, xleftmargin=1.2em, framexleftmargin=0.6em,
+  aboveskip=0.8\baselineskip, belowskip=0.6\baselineskip,
+  breaklines=true, breakatwhitespace=true, postbreak=\mbox{\hspace{1.5em}},
+}
+\lstset{style=cpp}
+% Listings never split across pages: each is boxed, and the text after it continues the
+% paragraph without an indent, as a plain listing would.
+\makeatletter
+\newcommand{\keeplisting}[1]{\par\noindent\begin{minipage}{\linewidth}#1\end{minipage}\par\@endpetrue\@doendpe}
+\makeatother
+% A listing from the snippet file (compiled and run by check.sh).
+\newcommand{\snippet}[1]{\keeplisting{\lstinputlisting{code/#1.cpp}}}
+% A listing quoted from the library, captioned with its file and lines.
+% Library code is formatted to 100 columns, so it is set a size smaller to fit without wrapping.
+\newcommand{\excerpt}[1]{\keeplisting{\lstinputlisting[caption={\src{#1}},basicstyle=\ttfamily\footnotesize]{code/#1.cpp}}}
+\renewcommand{\lstlistingname}{Code}
+
+\title{stdlinalg -- The Design of an Implementation\\of the C++26 Linear Algebra Library}
+\author{Jack Bhalla, Dan Niedfeldt, Braden Ou and Mahir Labib\\[0.4em]
+  \small COMS W4995 Design Using C++, Columbia University\\
+  \small\url{https://github.com/jackb-22/stdlinalg}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+stdlinalg is a header-only C++23 implementation of \code{std::linalg}, the linear algebra library
+that C++26 adds, written against the working draft N5054. It
+provides every algorithm, view, layout and tag that \code{[linalg]} declares except the overloads
+that take an execution policy, in 2,847 lines of headers checked by 5,114 lines of tests, and it
+steps aside for the standard library's own \code{<linalg>} as soon as one exists. One rule shaped
+it: represent independent ideas independently, and combine them only where the combination makes
+sense. An algorithm is a function template, and where its data lives, how indices become offsets
+and how an element is read are separate parts of the types it accepts, so a transpose or a scaling
+is a view that replaces one of those parts and copies nothing, at a measured cost of about half a nanosecond, and a
+combination that makes no sense is rejected by a named concept at the point of call. The
+independence has one price, which the measurements make plain: the loop that finally touches memory
+must still follow the layout. Where our loops do, they match or beat the Netlib reference BLAS at
+Levels~2 and~3, by up to 2.7 times; where two of them still do not, they run at a third to a half
+of its speed. Implementing the wording closely enough to test it exposed five places where it is
+wrong. Sections~\ref{sec:views} and~\ref{sec:measured} are the heart of the document.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+For almost half a century, numerical programs have reached the Basic Linear Algebra Subprograms
+through interfaces designed for Fortran~\cite{lawson1979}. A matrix arrives as a bare pointer, a
+pair of dimensions and a ``leading dimension'': seven of the twelve arguments to
+\code{cblas\_dgemv} describe the shape and layout of data the caller already holds, and nothing
+can check that they describe the array the pointer actually points to. A wrong leading dimension
+reads the wrong elements, and the program runs on. C++26 offers another way. Its linear algebra
+library, \code{std::linalg}~\cite{p1673}, keeps the algorithms of the BLAS but hands them
+\code{std::mdspan}s, views of multidimensional data that carry their own extents, layout and rules
+of element access, so that the type system, rather than the programmer, remembers the shape of the
+data.
+
+The standard library that comes with GCC~16.2, the compiler we build with, does not yet provide
+\code{<linalg>}. stdlinalg~\cite{repo} fills that gap. It is a header-only C++23 library that implements every
+algorithm, view, layout and tag declared in \code{[linalg]}, except the overloads that take an
+execution policy, and it does so in fewer than three thousand lines of headers. Because it mirrors
+the standard name for name, \code{<stdlinalg.hpp>} steps aside as soon as a standard library
+provides \code{std::linalg}, so that code written against stdlinalg today compiles unchanged
+against the standard tomorrow.
+
+We wrote it for two kinds of reader. The first is a C++ programmer who wants these algorithms now,
+with shapes that the compiler checks, and who does not want to rewrite the code when the standard
+library catches up. The second is the committee and the implementers of standard libraries, for
+whom an implementation is evidence about the specification. Ours is not the first. The authors of
+the proposal maintain a reference implementation that grew alongside the
+wording~\cite{stdblas}, and NVIDIA ships another (P1673 \S13). We wrote stdlinalg from the text
+of N5054~\cite{n5054}. Its declarations and class definitions are transcribed from the synopses
+the standard prints, member for member; its algorithms are our own loops, written from the
+standard's definitions; and its overflow-safe norm is a translation of LAPACK's
+\code{dnrm2}~\cite{anderson2017}, credited in the code (Appendix~\ref{sec:scope}). We took no code
+from the reference implementation: compared line by line, the two share only what both transcribe
+from the standard.
+Every algorithm is tested against the standard's own definition rather than against another
+implementation, and that is how the specification came to be tested as well: in five places the
+words are wrong (Section~\ref{sec:defects}).
+
+A first program shows the difference in kind. It computes a dot product and then the BLAS
+operation \code{axpy}, $y \leftarrow 2x + y$:
+\snippet{S1}
+Nothing in it names a length, a stride or a leading dimension, because the vectors know their own.
+Nor does \code{scaled} compute $2x$. It wraps \code{x} in a view whose elements are doubled as
+they are read, so \code{add} performs \code{axpy} without building a temporary vector.
+
+The standard fixes the interface; this document is about the decisions it leaves to an
+implementation, and about the principle by which we made them. Stroustrup states the aims of
+design as representing independent ideas independently in code, representing the relationships
+among them directly, and combining ideas freely if and only if the combinations make sense, all in
+a way that is affordable for the application domain and manageable for the programmers
+available~\cite[slide~64]{errorhandling}. The interface of \code{std::linalg} already honours the
+first three. An implementation can still betray them: by copying where it should view, by letting a
+meaningless combination compile, or by writing loops that ignore the very layout the interface
+takes such care to keep. Our claim is that the independence costs almost nothing, about half a
+nanosecond to build a view and not one copied element, provided that the loop which finally
+touches memory knows the layout. We have measured the loops that do and the two that do not.
+
+Three practices follow from that claim. We follow N5054 to the letter, departing from it only
+twice, each time where the wording cannot be followed as written, and marking both departures in
+the code: the padded \code{transposed} layout and the sign convention of the Givens rotation. We
+write the simplest loop that respects the layout of its data, and we measure it against the
+reference BLAS and against OpenBLAS instead of guessing what it costs. And we read the
+specification as something to be tested as well as obeyed.
+
+The order of what follows is the order of the argument. Section~\ref{sec:aims} states what we set
+out to do, where those aims pulled against each other, and how the plan changed since our
+proposal. Section~\ref{sec:design} names the independent ideas and the decisions the standard
+leaves to us. Sections~\ref{sec:views} to~\ref{sec:forwarding} show how each idea is kept
+separate, how nonsensical combinations are rejected, and how the library hands everything to the
+standard library. Section~\ref{sec:measured} reports what the independence costs, and
+Section~\ref{sec:errors} what we do when a caller breaks a rule. Section~\ref{sec:defects} lists
+what the standard got wrong, Section~\ref{sec:correct} how we know our own code is right, and
+Section~\ref{sec:limits} scores each aim. The appendices list every name with its author, every
+decision with its reason, and the questions a design must answer with the section that answers
+each. This document explains why the library looks as it does; the tutorial teaches its use, and
+the manual specifies each function.
+
+\section{Aims}\label{sec:aims}
+Stroustrup counts the lack of a thorough design document among the reasons an idea is not ready
+for the standard, and asks that ``design decisions should be explicit''~\cite[slide~74]{flats}.
+We therefore state each aim as a decision, with the alternative we rejected.
+
+\begin{description}
+\item[Exactness.] Every public name is N5054's, with N5054's overloads, constraints and
+  preconditions, so that \code{stdlinalg::} can become \code{std::linalg::} without a change to
+  user code. We rejected extending the interface, however convenient, because every addition is a
+  name that would fail to compile on the day the switch happens.
+\item[Simplicity.] Each algorithm is the loop a textbook or the reference BLAS would write, with
+  its order chosen by the layout, so that a reviewer can check it against the standard's
+  definition in one sitting. We rejected cache blocking and hand vectorization. They are how
+  OpenBLAS gets its speed, and they would have multiplied the code and the testing for every
+  algorithm, which four students with six weeks could not have afforded across all of
+  \code{[linalg]}.
+\item[Measurement.] No choice is defended on grounds of speed unless it was measured, against
+  the Netlib reference that shares our loops and against OpenBLAS, which does not. We rejected
+  arguing from what a loop ought to cost, because the measurements repeatedly disagreed with
+  what we expected.
+\item[Coverage.] Levels~1 and~2 of the BLAS were required and Level~3 was a stretch. All three
+  were finished by the code freeze.
+\end{description}
+
+These aims conflict, and the conflicts decided more than the aims did. \emph{Simplicity against
+speed:} the standard permits a blocked implementation, but simplicity forbids it, so at Level~3 we
+accept being six to thirty times slower than OpenBLAS (Section~\ref{sec:measured}). \emph{One loop
+against one loop per layout:} \code{matrix\_vector\_product} chooses its loop order from the
+layout at compile time because the measured difference was a factor of two, while a similar choice
+in the symmetric rank-$k$ update was removed in review, when it measured slower rather than faster
+in every rerun. \emph{Simplicity against testability:} Stroustrup counts ``no macros'' among the
+virtues of a design~\cite[slide~73]{flats}, and we have two, because a precondition check that tests can
+replace is worth a macro (Section~\ref{sec:errors}), and because Microsoft's compiler spells
+\code{[[no\_unique\_address]]} differently.
+
+\subsection{Questions we expect}\label{sec:questions}
+Some decisions will be questioned, and we would rather answer them here, each in the same form:
+the decision, the reason, and what would change our minds.
+
+\begin{description}
+\item[Why not throw on a violated precondition?] The standard makes a violation undefined
+  behaviour and gives these algorithms no \emph{Throws} clauses, so an exception would add an
+  interface the standard does not have, and code that caught it would stop compiling against
+  \code{std::linalg}. We check with an assertion instead. We would change this only if the
+  standard did.
+\item[Why not block Level~3?] Blocking is the one change that would close most of the gap to
+  OpenBLAS, and it is the largest item of our future work. It was not worth its cost in code and
+  testing while any name in \code{[linalg]} remained unimplemented. We would block the matrix
+  product first, since the other Level~3 routines can be recast in terms of it.
+\item[Why not C++20?] \code{<mdspan>} is standard only from C++23. A port to C++20 through the
+  reference \code{mdspan} implementation was written but not merged before the freeze. Our
+  continuous integration does not build it yet; once it does, we would merge it.
+\item[Why no parallel overloads?] They double the number of overloads without changing the
+  design, and we judged complete sequential coverage the better use of the time. Draft overloads
+  exist; we would finish them once a user needed them.
+\item[Why not check that outputs do not overlap inputs?] The standard forbids most overlap rather
+  than requiring a diagnosis, and a check would cost an address comparison per pair of arguments on
+  every call. Section~\ref{sec:errors} says what this leaves to the caller. A debug mode could add
+  the check behind the existing precondition macro, at no cost to anyone who does not ask for it.
+\end{description}
+
+\subsection{What we proposed, and what changed}\label{sec:proposal}
+Our proposal of October~28 made promises that the finished library does not keep.
+Table~\ref{tab:proposal} lists each change with its reason.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{0.3\linewidth}p{0.3\linewidth}p{0.33\linewidth}@{}}
+\toprule
+Proposed & Delivered & Why\\
+\midrule
+Header-only C++20 & Header-only C++23 & \code{<mdspan>} is standard from C++23; the C++20 port is unmerged\\
+No macros & Two macros & A replaceable precondition check (Section~\ref{sec:errors}); MSVC's spelling of \code{[[no\_unique\_address]]}\\
+Bit-for-bit agreement with Netlib & Agreement with plain reference loops within $16n\varepsilon$ & Summation order and contraction make bit-for-bit agreement impossible across compilers\\
+Levels 1, 2 and \code{gemm} & All of \code{[linalg]} except parallel overloads & The stretch goal was reached\\
+\code{gemm} within $2\times$ of OpenBLAS & $5.6\times$ slower with GCC & Blocking and vector instructions were ruled out by the simplicity aim\\
+Measure against Eigen to $n=4096$; roofline, coverage, \code{clang-tidy} & Against Netlib and OpenBLAS, to $n=6400$ (Level~2) and $800$ (Level~3) & Netlib shares our loops and OpenBLAS bounds what blocking buys; the rest gave way to coverage\\
+Mixed precision; Eigen and xtensor adapters & Not started & Coverage of \code{[linalg]} came first\\
+Three team members & Four & Mahir Labib joined\\
+\bottomrule
+\end{tabular}
+\caption{The proposal against the result.}\label{tab:proposal}
+\end{table}
+
+\section{Overall design}\label{sec:design}
+A call to a BLAS routine mixes five ideas that have nothing to do with one another: what is
+computed, what the elements are, where they are stored, how a pair of indices becomes a position in
+storage, and how a stored value becomes the value the algorithm sees. The C interface passes the
+first as a function name, the second as a letter in that name, and the other three as loose
+arguments. \code{std::linalg} gives each its own type, as Table~\ref{tab:ideas} shows. An
+\code{mdspan} has three parts, a handle to the data, a layout mapping that turns indices into an
+offset, and an accessor that turns an offset into a value, and every algorithm takes its matrices
+and vectors as \code{mdspan}s, by value, and reads them only through those parts.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{0.31\linewidth}p{0.27\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Idea & Represented by & Replaced, independently, by\\
+\midrule
+What is computed & A function template & ---\\
+What the elements are & The element type & \code{float}, \code{complex<double>}, a user's type\\
+Where they are stored & The data handle & ---\\
+How indices become an offset & The layout mapping & \code{transposed}, \code{layout\_blas\_packed}\\
+How an offset becomes a value & The accessor & \code{scaled}, \code{conjugated}\\
+\bottomrule
+\end{tabular}
+\caption{The independent ideas in a BLAS call, and how stdlinalg represents each.}\label{tab:ideas}
+\end{table}
+
+The consequence is that one algorithm serves every layout and every kind of element access,
+including those that the library itself creates. The contrast with the C interface is the twelve
+arguments of \code{cblas\_dgemv} against these three:
+\snippet{S2}
+Because each view replaces a different part of an \code{mdspan}, views compose without any code
+written for the combination. Here a layout view sits inside an accessor view, and the product
+computes $y = 2A^{\mathsf T}x$ without copying, transposing or scaling a single element:
+\snippet{S7}
+\code{A} is row-major, so \code{transposed(A)} is column-major, and the product takes the loop it
+uses for column-major matrices (Section~\ref{sec:looporder}). Combinations that make no sense, such
+as a vector where a matrix belongs, do not compile (Section~\ref{sec:concepts}).
+
+\subsection{What the standard decides, and what it leaves to us}\label{sec:leaves}
+N5054 fixes every public name, signature, constraint and precondition, the types the views
+return, and an upper bound on the work of most algorithms. It says nothing about the order in which
+a loop visits memory, how a precondition is checked, which algorithms are built from which, how a
+norm avoids overflow, or how a library should step aside for the standard's own. Those decisions are
+ours, and they are the subject of this document; Appendix~\ref{sec:decisions} lists each with the
+alternative we rejected and the section that argues it.
+
+\subsection{Design parameters}\label{sec:parameters}
+A project should write down its policies on a short list of design
+questions~\cite[slides~62--63]{errorhandling}. Table~\ref{tab:parameters} gives ours.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{0.2\linewidth}p{0.74\linewidth}@{}}
+\toprule
+Question & Our policy\\
+\midrule
+Errors & Violated preconditions are undefined behaviour, checked by a replaceable assertion; nothing throws\\
+Ownership, lifetime & The library never allocates; the caller owns all storage; a view must not outlive its data\\
+Copying & \code{mdspan}s are passed by value: a pointer, a mapping and an accessor, never the elements\\
+Mutability & Inputs are read through \code{in\_*} concepts; outputs must have assignable references\\
+Interface checking & The standard's \emph{Constraints} are concepts, its \emph{Mandates} are \code{static\_assert}s\\
+Customization & Layout, accessor, element type and division operation are all template parameters\\
+Naming & Public names are N5054's; helpers live in \code{stdlinalg::detail}; macros start \code{STDLINALG\_}\\
+Concurrency & No mutable shared state; every algorithm is reentrant\\
+Performance & At least the reference BLAS's speed, measured; OpenBLAS's speed is not an aim\\
+\bottomrule
+\end{tabular}
+\caption{Design parameters.}\label{tab:parameters}
+\end{table}
+
+\section{Views: independent ideas, independently}\label{sec:views}
+A view replaces one part of an \code{mdspan} and keeps the others. \code{transposed} replaces the
+layout: its mapping forwards $(i,j)$ as $(j,i)$, and where a standard layout already means the
+transpose it returns that layout instead of a wrapper. A column-major matrix transposed is
+row-major, and transposing twice gives back the original type:
+\snippet{S4}
+\code{scaled} and \code{conjugated} replace the accessor instead, so that an element is multiplied
+or conjugated as it is read, and \code{conjugate\_transposed} replaces both. Packed triangular
+storage is simply another layout, \code{layout\_blas\_packed}, and transposing it flips the
+triangle and the storage order; the symmetric and Hermitian rank updates and matrix products are
+tested with it.
+
+There were two other ways to hand an algorithm a transposed or scaled operand, and both are worse.
+Copying the operand costs memory and a full pass over the data before any useful work begins. A
+flag argument, as in the BLAS's \code{TRANS = 'T'}, moves the choice to run time and multiplies the
+branches inside every algorithm that accepts it. A view costs one constructor call, and the
+algorithm cannot tell it from any other \code{mdspan}.
+
+Views are what let one algorithm do the work of several, and this is where they paid for
+themselves in our code. \code{dotc}, the conjugated dot product, is \code{dot} applied to a
+\code{conjugated} view of its first argument. The standard also specifies a right triangular
+solve, $XA = B$, besides the left one. Transposing both sides gives
+$A^{\mathsf T} X^{\mathsf T} = B^{\mathsf T}$, a left solve with the opposite triangle, so our
+right solve is the left solve applied to three transposed views:
+\excerpt{E2}
+The template argument \code{true} keeps the order of each product as $x \cdot a$, which matters
+for element types whose multiplication does not commute, and the standard allows such types. A
+solve recovers a known answer exactly:
+\snippet{S3}
+
+A view's cost is not only its construction but the order in which an algorithm then walks memory.
+Constructing \code{transposed} takes 0.57~ns with GCC at every size we measured. Adding into a
+column-major matrix through \code{transposed} walks it in storage order and runs at 15.5~GiB/s,
+whereas the same addition written as a row loop strides across it and runs at 0.51~GiB/s. The view
+is free; the walk is not.
+
+\section{Concepts: combining only what makes sense}\label{sec:concepts}
+Free combination is a virtue only if nonsense is rejected, and rejected early. N5054 states what
+each algorithm requires in three kinds of clause, and we map each kind to one mechanism:
+\emph{Constraints} become \code{requires} clauses on named concepts, \emph{Mandates} become
+\code{static\_assert}s, and \emph{Preconditions} become \code{STDLINALG\_PRECONDITION}. The
+matrix--vector product shows all three, one clause per line:
+\excerpt{E1}
+The concepts are the standard's exposition-only \emph{in-matrix}, \emph{out-vector} and their
+relatives, written as real concepts in \code{stdlinalg::detail}. The alternative, an unconstrained
+template whose body discovers the mistake, would report it deep inside an instantiation, in terms
+of the implementation rather than the interface. Because our concepts are checked at the call, a
+misuse fails there, and the outcome of each call is a fact that a test can state:
+\snippet{S5}
+Called directly with a vector in place of the matrix, Clang~22 reports that the vector ``does not
+satisfy \code{in\_matrix}'' because its rank is 1, not 2. The message names the idea the caller
+got wrong.
+
+\section{Forwarding to \texttt{std::linalg}}\label{sec:forwarding}
+Which library provides the algorithms is one more idea that should be independent of the code that
+calls them. The public header is therefore a switch. When the standard library announces
+\code{std::linalg} through its feature-test macro, \code{<stdlinalg.hpp>} includes \code{<linalg>}
+and declares each name with \code{using}; otherwise it includes our implementation:
+\excerpt{E5}
+\excerpt{E6}
+That switch is the reason for the exactness aim: if stdlinalg offered one name that the standard
+does not, the switch would break the code that used it. We rejected the alternative of a separate
+namespace kept forever, because it would make every user rewrite their code to benefit from a
+better implementation. The tests always build our implementation unless asked otherwise, so that
+the switch never hides it.
+
+Forwarding also forced a change inside the library. An unqualified call such as \code{dot(x, y)}
+inside an algorithm is subject to argument-dependent lookup, so a user's own function named
+\code{dot}, in the namespace of the user's accessor type, could capture it. Every internal call is
+therefore qualified, and the tests pass views built on a decoy accessor whose namespace defines
+functions with our names and counts how often they are called. The count must stay zero.
+
+\section{Measurement: what the independence costs}\label{sec:measured}
+\emph{In brief:} a view costs about half a nanosecond to build and copies no element. Where the loops follow
+memory, they match or beat the reference at Levels~2 and~3; where they do not, they lose by a
+factor of two to three. OpenBLAS's blocked kernels are six to thirty times faster at Level~3, which
+is the price of the simplicity aim.
+
+All measurements were made on one Intel Core i7-10810U running Arch Linux, with one thread, using
+Google Benchmark~\cite{googlebenchmark}. We compiled with GCC~16.2.1 and with Clang~22.1.8 at
+\code{-O3 -DNDEBUG}, without \code{-march}, and compared against the Netlib reference
+BLAS~3.12.1~\cite{netlibblas} and OpenBLAS~0.3.34~\cite{openblas}, pinned to one thread. Each
+figure is the median of three runs, and figures are GCC's unless Clang is named. These are ratios on
+one machine, not promises about another. The benchmark programs are in the repository's
+\code{bench/} directory.
+Each result below is reported as Stroustrup asks of a measurement: what we expected, what we got,
+why, and what we learned~\cite[slide~6]{errorhandling}.
+
+\subsection{Loop order}\label{sec:looporder}
+The textbook triangular solve walks a matrix row by row, which on a column-major matrix strides
+across memory. Finishing one unknown and then subtracting its column from the rest walks memory in
+order. We expected that to help, and we underestimated by how much: in single runs at $n = 4096$
+it made the solve 16 times faster, from 0.13 to 2.1~GFLOP/s, and the same reordering made the
+triangular product 19 times faster. In the final measurements, at $n = 6400$, the solve runs at
+3.03~GFLOP/s, 1.6 times the reference, and OpenBLAS is only 1.26 times faster.
+
+The matrix--vector product shows the other half of the lesson, and the code shows the choice it
+makes at compile time:
+\excerpt{E8}
+Column-major input runs at 3.42~GFLOP/s, within ten percent of OpenBLAS. Row-major input runs at
+1.64, because its inner loop is a running sum whose additions the compiler may not reorder, and in
+the generated code they run one at a time (Figure~\ref{fig:level2}). We learned that at Level~2
+the order of a loop matters more than anything else we could have chosen, and that a view and a
+loop cooperate: a row-major matrix seen through \code{transposed} is column-major, and gets the
+fast loop for free.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=0.49\linewidth]{figures/gemv.pdf}\hfill
+  \includegraphics[width=0.49\linewidth]{figures/trsv.pdf}
+  \caption{Matrix--vector product and triangular solve: time per call against $n$, log scales, for
+  column-major and row-major input.}
+  \label{fig:level2}
+\end{figure}
+
+\subsection{Overflow}\label{sec:overflow}
+The obvious Euclidean norm squares each element, and for elements beyond about $10^{154}$ the
+square overflows to infinity:
+\snippet{S6}
+N5054 does not require a remedy; its \code{[linalg]} wording says nothing about overflow. We chose
+Blue's scaled sum of squares~\cite{blue1978}, the algorithm of the reference \code{dnrm2} in the
+form Anderson gave it~\cite{anderson2017}, as a decision about quality rather than conformance. We
+expected it to cost something, and it does: 0.78 times the reference's speed with GCC, and 1.4
+times the time of the naive loop. We think that a norm which returns infinity for a finite vector
+is a worse defect than a slower one.
+
+\subsection{The triangular solve with many right-hand sides}\label{sec:trsm}
+This is our largest algorithm and the one built most from smaller ones: a column-major solve calls
+the single-vector solve once per column, and the right solve is the left solve through views. We
+expected composition to cost speed and it did not. All four combinations of side and layout are
+cubic, with measured slopes of 2.92 to 3.06 across both compilers, and run at 5.30 to 6.61~GFLOP/s, 1.6 to 2.0 times the
+reference (Figure~\ref{fig:trsm}). OpenBLAS is six to seven times faster again, because it recasts
+the solve as blocked matrix products. The worst relative residual, computed in extended precision
+with our own product, sum and norm, is about four rounding errors.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=0.62\linewidth]{figures/trsm.pdf}
+  \caption{Triangular solve with $n$ right-hand sides: time per call against $n$, log scales.}
+  \label{fig:trsm}
+\end{figure}
+
+\subsection{Everything at once}\label{sec:summary}
+Figure~\ref{fig:summary} puts ten routines side by side. At Level~2 we run at 0.97 to 1.9 times the
+reference, and our rank-1 update is as fast as OpenBLAS. At Level~3, the three routines whose inner
+loops walk down columns run at 1.6 to 2.7 times the reference. Two do not. Our symmetric rank-$k$
+update and symmetric matrix product compute each element of the result as a dot product along a
+row of a column-major matrix, and they run at 0.3 to 0.5 times the reference. That is the lesson
+of Section~\ref{sec:looporder}, not yet applied, and we report it as a mistake rather than hide it.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\linewidth]{figures/summary.pdf}
+  \caption{Throughput at the largest size, one thread: ours with GCC and Clang, the Netlib
+  reference, and OpenBLAS.}
+  \label{fig:summary}
+\end{figure}
+
+\subsection{Compile time}\label{sec:compiletime}
+A header-only library is paid for at every compilation, so we expected our 2,847 lines to be
+the cost. They are not. A translation unit that includes \code{<stdlinalg.hpp>} compiles in
+1.29~s with GCC and 2.16~s with Clang, and one that includes only the sixteen standard headers it
+uses compiles in 1.34~s and 2.14~s. The difference is within the noise, so our own code adds at
+most a few hundredths of a second, and the cost is the standard library's. Of those headers,
+\code{<execution>} alone accounts for about 0.17~s, and we include it only because the standard's
+\emph{scalar} concept must exclude execution policies. These are medians of five runs of
+\code{-std=c++23 -O2 -c} at the code freeze; they count parsing, not the instantiation of every
+algorithm a program calls.
+
+\section{Preconditions, errors and the mistakes users will make}\label{sec:errors}
+The standard makes a violated precondition undefined behaviour, so we owe the caller nothing, and
+we give an assertion anyway. It is spelled as a macro that a test may replace before including the
+library:
+\excerpt{E3}
+The tests replace it with a version that reports and aborts even when \code{NDEBUG} is defined, so
+that death tests run in Release builds as well as in Debug:
+\excerpt{E4}
+
+Assertions catch what can be checked cheaply: mismatched extents and indices out of range. They do
+not catch the mistakes we expect callers to make most often, and a design document should name
+those. The first is overlap. An output may not share memory with an input unless a clause allows
+it, as the clauses for \code{add} and for the matrix--vector product do, so
+\code{matrix\_vector\_product(A, x, x)} is undefined, and we do not check it. The second is a view
+that outlives its data, since an \code{mdspan} owns nothing. The third is confusing \code{dot} with
+\code{dotc} on complex vectors: only \code{dotc} conjugates its first argument, and both compile.
+The fourth is a layout that fights the loop, which gives the right answer but, as
+Section~\ref{sec:measured} shows, can halve the speed.
+
+\section{Defects in the standard}\label{sec:defects}
+Stroustrup's checklist for a proposal asks whether it has been implemented and what problems the
+implementation met, and observes that a proposal rarely answers all of its
+questions~\cite[pp.~70:28--29]{hopl4}. We are an implementation of a feature already voted into
+the standard, and these are the problems we met. All five are in N5054 and in the current draft,
+and none is on the committee's list of open issues.
+
+\begin{enumerate}
+\item \emph{Out-of-place left triangular solve} (\code{[linalg.algs.blas3.trsm]}). The stated
+  complexity is $O(n m^2)$ for an $n\times n$ matrix and $m$ right-hand sides. A single right-hand
+  side alone needs about $n^2/2$ operations, so the bound must be $O(n^2 m)$. We found it while
+  implementing the solve. LWG~4137~\cite{lwg4137} edited this clause without
+  correcting the bound.
+\item \emph{In-place triangular solves} (\code{[linalg.algs.blas3.inplacetrsm]}). LWG~4137 changed
+  the bound of the right-side overload, but N5054 shows the new text on the left-side overload and
+  the old text on the right, so the two are swapped.
+\item \emph{Padded \code{transposed}} (\code{[linalg.transp.transposed]}). For the padded layouts
+  added by P3222~\cite{p3222}, the wording passes a stride where the constructor expects a padding
+  value. That violates the constructor's preconditions for, among others, a $5\times 3$ matrix
+  with static padding 4. It is, fittingly, a defect in the combination of two independent ideas.
+  We deviate on purpose:
+  \excerpt{E7}
+\item \emph{In-place left triangular product} (\code{[linalg.algs.blas3.trmm]}). The bound uses
+  \code{C.extent(0)} and so claims $O(m^3)$ where the work is $O(m^2 n)$; it should use
+  \code{C.extent(1)}. The right-side product is correct.
+\item \emph{Givens rotation} (\code{[linalg.algs.blas1.givens.lartg]}). The text says that $r$ is
+  the Euclidean norm of $(a, b)$ and that the function corresponds to LAPACK's \code{xLARTG}. With
+  $c$ real, the defining equations force $r = c\,(|a|^2 + |b|^2)\,a / |a|^2$, so for complex $a$
+  no rotation makes $r$ a nonnegative real number, and for real $a < 0$ \code{xLARTG} returns a
+  negative $r$~\cite{lapack310}. We follow LAPACK~3.10: $c \ge 0$, $|r|$ is the norm, and $r$ has
+  the sign or direction of $a$.
+\end{enumerate}
+
+Our code does the right thing in each case, and tests pin both deviations. All five are written up,
+with their evidence, in the project's issue tracker for anyone who wishes to take them further.
+Three are complexity bounds, which no compiler checks and no test of results can catch; they come
+to light only when someone sets the text beside the work an algorithm must do. That is the general
+lesson of this section. A specification is
+a program that nobody runs, and an implementation checked against its words, rather than against
+another implementation, is the nearest thing it has to a test.
+
+\section{How we know it is correct}\label{sec:correct}
+Each algorithm is tested against a plain loop written from the standard's definition, for
+\code{float}, \code{double} and both complex types, for column-major, row-major and strided
+layouts, and for static and empty extents. Results must agree within $16n\varepsilon$ relative to
+the larger operand. Where a plain loop is not the clearest check, we use the definition itself: a
+triangular solve is multiplied back, a Givens rotation is checked against its two equations, and a
+view is checked by address.
+
+Two habits expose errors that ordinary tests would miss. Before a symmetric or triangular
+algorithm runs, the tests fill the triangle it must not read with NaN, so that a stray read poisons
+the result. And because the precondition check is replaceable, death tests confirm that violated
+preconditions stop the program, in Release builds as well as in Debug.
+
+The tests outweigh the library by nearly two to one: 5,114 lines and 213 test cases, which CTest
+runs as 484 tests, against the 2,847 lines of headers that Table~\ref{tab:size} breaks down. Every
+pull request is built by GCC~16 and Clang~22 with checkers for memory errors and undefined
+behaviour, and in Release with warnings as errors; every merge adds Apple's Clang and Microsoft's
+compiler, and every job passes on the current main branch. Testing on Microsoft's
+compiler found a defect in its \code{mdspan}: an empty accessor stored with
+\code{[[msvc::no\_unique\_address]]} overwrote the start of the mapping, so that an extent of 258
+read back as 256. Our tests now build such views in the one way that avoids it.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Part & Headers & Lines\\
+\midrule
+Views and layouts & 5 & 498\\
+Public header, tags, bundle & 3 & 134\\
+Concepts and helpers (\code{detail}) & 8 & 455\\
+Level 1 & 12 & 535\\
+Level 2 & 8 & 604\\
+Level 3 & 6 & 621\\
+\midrule
+Library & 42 & 2,847\\
+Tests & & 5,114\\
+\bottomrule
+\end{tabular}
+\caption{Size in non-blank lines. The library is the code freeze, 9d17503; the tests are those of
+the current main branch, 10212d7.}\label{tab:size}
+\end{table}
+
+\section{What we achieved, and what we did not}\label{sec:limits}
+Table~\ref{tab:score} scores the result against the aims of Section~\ref{sec:aims}.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{0.16\linewidth}p{0.12\linewidth}p{0.66\linewidth}@{}}
+\toprule
+Aim & Verdict & Evidence\\
+\midrule
+Exactness & Met & Every name is N5054's; two marked departures where the wording cannot be followed (Section~\ref{sec:defects})\\
+Simplicity & Met & Textbook loops in 2,847 lines of headers; the price is six to thirty times OpenBLAS's time at Level~3\\
+Measurement & Met & Thirteen algorithms, the norm's two versions and the \code{transposed} view are timed with GCC and Clang against Netlib and OpenBLAS; the rest are tested but not timed, and we claim nothing about their speed. The measurements found our own two slow loops\\
+Coverage & Met & All three levels; execution-policy overloads and C++20 are deliberate omissions (Section~\ref{sec:questions})\\
+\bottomrule
+\end{tabular}
+\caption{The aims, scored.}\label{tab:score}
+\end{table}
+
+Two defects of our own remain, and we state them plainly. The symmetric and Hermitian matrix
+products do not compile when their matrices use different index types, which the standard allows;
+every other algorithm we tried accepts such a mix. And the symmetric rank-$k$ update and the symmetric
+product loop in the wrong order, as Section~\ref{sec:summary} shows. The next steps follow from
+the measurements: reorder those two loops, fix the index types, then block the Level~3 kernels,
+merge the C++20 port, and file the five reports.
+
+Three things this project taught us reach beyond it. The order of a loop decided more than any
+cleverness we considered, in both directions: a factor of sixteen gained in one, and up to three
+lost in the other. A view that copies
+nothing was the cheapest abstraction we used and the most useful, because it let one algorithm do
+the work of several. And a specification is tested only when someone checks an implementation against
+its words rather than against another implementation; we did, and found five places where the
+words and the mathematics part company.
+
+\section*{Use of AI}
+We used Claude (Opus 5.5, all four of us) to proofread this document, to suggest
+revisions to its wording, and to flag sections that were missing or incorrect. The design, the
+argument and the conclusions are ours. Every measurement is our own, made with the setup described
+in Section 7, and the figures are drawn from that data. The code listings are quoted from the
+repository at the files and lines given. Of the five defects in Section 9, Dan Niedfeldt found
+the padded \code{transposed} defect with Claude (issue \#55), and Braden Ou noticed the Givens rotation's
+conflict with LAPACK while implementing it (\#104), which Claude then identified as a defect in
+the standard. Claude found the bound of the in-place triangular product while reviewing \#106, and
+traced the swapped in-place solve bounds to LWG~4137. The bound of the out-of-place triangular
+solve was first written down while implementing \#54, in a session with Claude whose record does
+not show which of us noticed it first. Claude checked all five against N5054, the current draft,
+LWG~4137 and LAPACK, and we confirmed them against N5054; tests pin the two that change the
+library's behaviour. When Claude
+flagged a possible error, we checked it against the draft, the code or the data before changing
+anything. The authors are responsible for the content of this document. Use of AI in the
+repository as a whole is disclosed in \code{docs/AI-USE.md}.
+
+\appendix
+\section{Scope and contributions}\label{sec:scope}
+Every name in N5054 \code{[linalg]}, the BLAS routine it corresponds to, and its author: Bhalla
+(JB), Niedfeldt (DN), Ou (BO) or Labib (ML). Two kinds of code are not original to us. The class
+definitions of the views, layouts, accessors and tags, and the exposition-only concepts in
+\code{detail/helpers.hpp}, transcribe N5054's synopses. \code{detail/sum\_of\_squares.hpp}
+translates the scaled sum of squares of LAPACK~3.10's \code{dnrm2.f90} and its thresholds in
+\code{la\_constants.f90}~\cite{anderson2017,lapack310}, and LAPACK's modified BSD licence notice
+is kept with it.
+% TEAM CHECK: true once the LAPACK notice is added (Dan); the header comment's citation should also
+% read ACM TOMS 44(1), 2017, not 43(3).
+Beyond the names, Bhalla set up the repository, the
+first continuous integration, the test support and the benchmarks; Niedfeldt wrote the concepts
+and helpers, the GCC~16 and libc++ builds, the pin to N5054, the padded-layout deviation and the
+fixes for Microsoft's compiler; Labib wrote test
+helpers, qualified the library's internal calls, and drafted the C++20 port and the parallel
+overloads.
+
+\begin{small}
+\begin{longtable}{@{}p{0.6\linewidth}p{0.22\linewidth}p{0.08\linewidth}@{}}
+\toprule
+Name & BLAS & Author\\
+\midrule
+\endhead
+\multicolumn{3}{@{}l}{\emph{Views, layouts and tags}}\\
+\code{layout\_transpose}, \code{transposed} & --- & JB\\
+\code{scaled\_accessor}, \code{scaled} & --- & BO\\
+\code{conjugated\_accessor}, \code{conjugated}, \code{conjugate\_transposed} & --- & DN\\
+\code{layout\_blas\_packed} & packed storage & ML\\
+storage-order, triangle and diagonal tags & --- & JB\\
+argument concepts and helpers (exposition-only) & --- & DN\\
+\multicolumn{3}{@{}l}{\emph{Level 1}}\\
+\code{setup\_givens\_rotation}, \code{apply\_givens\_rotation} & \code{xLARTG}, \code{xROT} & BO\\
+\code{swap\_elements} & \code{xSWAP} & ML\\
+\code{scale} & \code{xSCAL} & BO\\
+\code{copy} & \code{xCOPY} & DN\\
+\code{add} & \code{xAXPY} & JB\\
+\code{dot}, \code{dotc} & \code{xDOT}, \code{xDOTC} & DN\\
+\code{vector\_two\_norm} & \code{xNRM2} & JB\\
+\code{vector\_abs\_sum} & \code{xASUM} & BO\\
+\code{vector\_idx\_abs\_max} & \code{IxAMAX} & JB\\
+\code{matrix\_frob\_norm} & --- & DN\\
+\code{matrix\_one\_norm}, \code{matrix\_inf\_norm} & --- & BO\\
+\multicolumn{3}{@{}l}{\emph{Level 2}}\\
+\code{matrix\_vector\_product} & \code{xGEMV} & DN\\
+\code{symmetric\_matrix\_vector\_product} & \code{xSYMV} & BO\\
+\code{hermitian\_matrix\_vector\_product} & \code{xHEMV} & DN\\
+\code{triangular\_matrix\_vector\_product} & \code{xTRMV} & JB\\
+\code{triangular\_matrix\_vector\_solve} & \code{xTRSV} & JB\\
+\code{matrix\_rank\_1\_update}, \code{matrix\_rank\_1\_update\_c} & \code{xGER}, \code{xGERC} & ML\\
+\code{symmetric\_}/\code{hermitian\_matrix\_rank\_1\_update} & \code{xSYR}, \code{xHER} & ML\\
+\code{symmetric\_}/\code{hermitian\_matrix\_rank\_2\_update} & \code{xSYR2}, \code{xHER2} & ML\\
+\multicolumn{3}{@{}l}{\emph{Level 3}}\\
+\code{matrix\_product} & \code{xGEMM} & DN\\
+\code{symmetric\_}/\code{hermitian\_matrix\_product} & \code{xSYMM}, \code{xHEMM} & ML\\
+\code{triangular\_matrix\_product}, \code{\_left\_product}, \code{\_right\_product} & \code{xTRMM} & BO\\
+\code{symmetric\_}/\code{hermitian\_matrix\_rank\_k\_update} & \code{xSYRK}, \code{xHERK} & ML\\
+\code{symmetric\_}/\code{hermitian\_matrix\_rank\_2k\_update} & \code{xSYR2K}, \code{xHER2K} & ML\\
+\code{triangular\_matrix\_matrix\_left\_solve}, \code{\_right\_solve} & \code{xTRSM} & JB\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\section{Decision record}\label{sec:decisions}
+Each decision the standard left to us, the alternative we rejected, and where the argument is made.
+
+\begin{small}
+\begin{longtable}{@{}p{0.3\linewidth}p{0.25\linewidth}p{0.33\linewidth}p{0.04\linewidth}@{}}
+\toprule
+Decision & Rejected & Because & \S\\
+\midrule
+\endhead
+Loop order chosen from the layout at compile time & One loop for every layout & A factor of 2 (product) to 16 (solve) & \ref{sec:looporder}\\
+Right solve as the left solve on transposed views; \code{dotc} as \code{dot} on a conjugated view & Separate loops & Half the code to write and test; a view costs 0.57~ns & \ref{sec:views}\\
+Textbook loops, no blocking or vector intrinsics & Blocked kernels, as in OpenBLAS & Simplicity across all of \code{[linalg]}; six to thirty times at Level~3 is the price & \ref{sec:aims}\\
+Overflow-safe Euclidean norm & The naive sum of squares & A finite vector must not have an infinite norm; costs 0.78 of the reference's speed & \ref{sec:overflow}\\
+Preconditions checked by a replaceable assertion & Exceptions; no check & No \emph{Throws} clauses; tests need death tests in Release & \ref{sec:errors}\\
+Overlap of outputs and inputs not checked & An address check on every call & Not required; it would tax every call & \ref{sec:errors}\\
+Named concepts for the exposition-only requirements & Unconstrained templates & Errors at the call, naming the idea & \ref{sec:concepts}\\
+Public header forwards to \code{std::linalg} & A separate namespace kept forever & Code compiles unchanged against the standard & \ref{sec:forwarding}\\
+Every internal call qualified & Unqualified calls & A user's function must not capture ours & \ref{sec:forwarding}\\
+Transcribe the standard's synopses verbatim & Our own class definitions & Every member, type and \code{noexcept} stays exactly the standard's & \ref{sec:forwarding}\\
+Translate LAPACK's \code{dnrm2} for the norm & Our own scaling scheme & Its thresholds and their proofs are published and tested & \ref{sec:overflow}\\
+Padded \code{transposed} and Givens follow mathematics and LAPACK & The wording as written & The wording breaks a constructor's precondition, and cannot hold for complex inputs & \ref{sec:defects}\\
+Tests against plain loops within $16n\varepsilon$ & Bit-for-bit agreement with Netlib & Summation order and contraction differ by compiler & \ref{sec:correct}\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\section{The questions a design must answer}\label{sec:checklist}
+Stroustrup's checklist for a proposal~\cite[pp.~70:28--29]{hopl4}, and the criteria he gives for
+when an idea is ready for the standard~\cite[slide~74]{flats}, with the section of this document
+that answers each.
+
+\begin{small}
+\begin{longtable}{@{}p{0.62\linewidth}p{0.32\linewidth}@{}}
+\toprule
+Question & Answered in\\
+\midrule
+\endhead
+What is the problem to be solved? What kind of users will be served? & \ref{sec:intro}\\
+Is it of general utility? & \ref{sec:intro}, \ref{sec:design}\\
+What principles is it based on? & \ref{sec:intro}, \ref{sec:design}\\
+Simple use cases, and examples of expert-level use & S1 and S2 (\ref{sec:intro}, \ref{sec:design}); S3 and S7 (\ref{sec:views}, \ref{sec:design})\\
+Has it been implemented? What problems did the implementation meet? & \ref{sec:defects}\\
+Will there be significant compile-time overheads? & \ref{sec:compiletime}\\
+Will there be run-time overheads, in time or in space? & \ref{sec:views}, \ref{sec:measured}\\
+How does it fit the wording of the standard? & \ref{sec:forwarding}, \ref{sec:defects}\\
+What mistakes will people make? & \ref{sec:errors}\\
+Is it coherent with the rest of the language in semantics, syntax and naming? & \ref{sec:concepts}, \ref{sec:forwarding}\\
+Are design decisions explicit? & \ref{sec:aims}, Appendix~\ref{sec:decisions}\\
+Is there a thorough performance analysis? & \ref{sec:measured}\\
+Is the implementation general enough? & \ref{sec:design}, \ref{sec:correct}\\
+Is there user experience? & Only our own, through the tests and benchmarks; no outside users yet\\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\printbibliography
+
+\end{document}
