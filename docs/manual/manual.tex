@@ -1,0 +1,1352 @@
+% stdlinalg Reference Manual: the model version (drafted by Claude at Jack's request, 2026-12-11).
+% The team revises the prose; the Use of AI section is the team's alone.
+% Signatures, example bodies and outputs, the index and the version come from gen/, which
+% generate.py builds from the code. Do not edit gen/ by hand; run python3 docs/manual/generate.py.
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{XCharter}
+\usepackage[scaled=0.95,varqu]{zi4}  % Inconsolata for code
+\usepackage{microtype}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[strings,nohyphen]{underscore}
+\usepackage[hidelinks]{hyperref}
+
+\input{gen/version.tex}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Nurl}{https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex}
+% \std{name}{first line}{last line}: a clause of N5054, linked to its text
+\newcommand{\std}[3]{\href{\Nurl\#L#2-L#3}{\code{[#1]}}}
+\newcommand{\issue}[1]{\href{https://github.com/jackb-22/stdlinalg/issues/#1}{\##1}}
+
+\lstdefinestyle{cpp}{
+  language=C++, morekeywords={concept, requires, constexpr, static_assert, decltype, noexcept},
+  basicstyle=\ttfamily\small, keywordstyle=\bfseries, commentstyle=\itshape,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  frame=leftline, framerule=0.6pt, xleftmargin=1.2em, framexleftmargin=0.6em,
+  aboveskip=0.5\baselineskip, belowskip=0.5\baselineskip,
+  breaklines=true, breakatwhitespace=true, postbreak=\mbox{\hspace{1.5em}},
+}
+\lstdefinestyle{decl}{style=cpp, basicstyle=\ttfamily\footnotesize}
+\lstdefinestyle{output}{
+  language={}, basicstyle=\ttfamily\small, columns=fullflexible, keepspaces=true,
+  xleftmargin=1.2em, aboveskip=0.2\baselineskip, belowskip=0.5\baselineskip,
+}
+\lstset{style=cpp}
+% Listings never split across pages. The first listing after a field's label stays with the label;
+% the listings after it may start a new page.
+\newif\ifsticky
+\newcommand{\stick}{\par\ifsticky\nobreak\fi\global\stickyfalse}
+\makeatletter
+\newcommand{\keeplisting}[1]{\stick\noindent\begin{minipage}{\linewidth}#1\end{minipage}\par\@endpetrue\@doendpe}
+% Headings break only between words; the table of contents is ragged right, so a long title
+% breaks before a formula instead of running into the margin.
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-3.25ex\@plus -1ex \@minus -.2ex}%
+  {1.5ex \@plus .2ex}{\normalfont\large\bfseries\raggedright}}
+\renewcommand{\@tocrmarg}{2.55em plus 1fil}
+\makeatother
+\newenvironment{keep}{\stick\noindent\begin{minipage}{\linewidth}}{\end{minipage}\par}
+
+% An entry: \entry{label}{title}{header}{clause}{first line}{last line}{BLAS}{author}
+\newcommand{\entry}[8]{%
+  \subsection{#2}\label{e:#1}%
+  {\small\raggedright\noindent \mbox{Header \code{<#3>}}\quad \mbox{Standard \std{#4}{#5}{#6}}\quad
+   \mbox{BLAS #7}\quad \mbox{Author #8}\par}\nobreak}
+\newcommand{\field}[1]{\par\smallskip\noindent\textbf{#1.}\enspace\global\stickytrue}
+% The declarations of a function, copied from the headers by generate.py
+\newcommand{\sig}[1]{\keeplisting{\lstinputlisting[style=decl]{gen/sig/#1.hpp}}}
+% An example and what it prints, both from generate.py
+\newcommand{\example}[1]{%
+  \field{Example}\keeplisting{\lstinputlisting{gen/ex/#1.cpp}}%
+  \noindent\textit{Output:}\global\stickytrue\keeplisting{\lstinputlisting[style=output]{gen/ex/#1.txt}}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\small stdlinalg Reference Manual -- Columbia 2026}
+\fancyfoot[R]{\small\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small stdlinalg Reference Manual -- Columbia 2026}\fancyfoot[R]{\small\thepage}}
+
+\title{stdlinalg Reference Manual\\[0.3em]\large Every name of C++26 \code{std::linalg}, as implemented}
+\author{Jack Bhalla \and Mahir Labib \and Dan Niedfeldt \and Braden Ou}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent This manual describes every name that stdlinalg provides: the tags, the views and
+layouts, and the algorithms of BLAS Levels~1, 2 and~3, as specified in clause \code{[linalg]} of
+the C++ working draft N5054. For each it gives the declarations exactly as our headers state them,
+what the function computes, what it requires of its arguments, its complexity, and an example
+that we compiled and ran. It is a reference, meant to be looked up rather than read through. To
+learn the library, start with the Tutorial; for the reasons behind its design and its measured
+performance, read the Design document.
+\end{abstract}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+\section*{Preface}
+\addcontentsline{toc}{section}{Preface}
+
+stdlinalg is a header-only C++23 implementation of \code{std::linalg}, the linear algebra library
+that C++26 adds. This manual is one of three documents about it:
+\begin{itemize}
+\item the \emph{Tutorial}, which teaches the library through examples that build on each other;
+\item the \emph{Design} document, which explains why the library is built as it is, what it costs,
+  and what we found wrong in the standard's text;
+\item this \emph{Reference Manual}, which describes every name precisely.
+\end{itemize}
+The repository's \code{README.md} shows how to build the library and run its tests.
+
+This manual describes stdlinalg as of commit \code{\librarycommit}, the last change to its
+headers. To use it you should know C++ and how to compile a program. You need not know the BLAS
+(Basic Linear Algebra Subprograms): Appendix~\ref{a:quick} relates its names to ours, and
+Appendix~\ref{a:blas} lists where the two behave differently.
+
+Each entry names the team member who implemented it: JB (Jack Bhalla), ML (Mahir Labib), DN (Dan
+Niedfeldt) or BO (Braden Ou).
+
+% ---------------------------------------------------------------------------------------------
+\section{Introduction}\label{s:intro}
+
+\subsection{Overview}
+
+Section~\ref{s:using} shows how to build with stdlinalg and how it reports errors. The entries
+follow in the order of the standard: the tags (\S\ref{s:tags}), the views and layouts
+(\S\ref{s:views}), and the three levels of the BLAS, which work on vectors (\S\ref{s:l1}), on a
+matrix and vectors (\S\ref{s:l2}), and on matrices (\S\ref{s:l3}). The appendices give a quick
+reference, the differences from the BLAS, the behavior that the standard leaves to the
+implementation, what stdlinalg does not provide, and an alphabetical index of every name.
+
+\subsection{Notation}\label{s:notation}
+
+\paragraph{Entries.} Each entry begins with a line that gives the header that declares its names,
+the clause of N5054 that specifies them, the corresponding BLAS routines and the author. Its
+parts follow, in this order; a part that does not apply is left out.
+\begin{description}
+\item[Declarations] every overload of a function, copied from our headers by a script; class
+  templates are shown abridged, with their public members. The concepts
+  (\code{in_matrix} and so on) are the standard's exposition-only concepts, written with
+  underscores; ours live in \code{stdlinalg::detail}, a prefix omitted here.
+\item[Effects, Returns] what the function computes, in mathematical notation.
+\item[Constraints, Mandates, Preconditions] what the function requires of its arguments, in the
+  standard's terms: an overload whose \emph{Constraints} fail is not considered; a program whose
+  \emph{Mandates} fail does not compile; a call whose \emph{Preconditions} fail has undefined
+  behavior (\S\ref{s:rules}).
+\item[Complexity] the standard's bound, or for a view the cost of making and reading it. Where the
+  standard's bound is wrong, the entry says so.
+\item[Remarks] which output may be the same object as an input.
+\item[Example] statements that form the body of a \code{main} function, then what they print.
+\item[Notes] how our implementation behaves where the standard leaves a choice, and where we
+  depart from the standard.
+\item[See also] related entries.
+\end{description}
+
+\paragraph{Mathematics.} A matrix $A$ is $m\times n$ when \code{A.extent(0) == m} (rows) and
+\code{A.extent(1) == n} (columns); a vector $x$ has $n$ elements when \code{x.extent(0) == n}.
+$A^T$ is the transpose of $A$, $A^H$ its conjugate transpose, and $\bar a$ the complex conjugate of
+$a$. ``$y \leftarrow Ay$'' means that the result overwrites $y$.
+
+\paragraph{Arguments.} Vectors and matrices are \code{std::mdspan}s, passed by value: a call copies
+the \code{mdspan}, never the elements. The argument concepts
+(\std{linalg.helpers.concepts}{12258}{12348}) say what each parameter accepts.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\ttfamily}l p{0.62\linewidth}@{}}
+\toprule
+\normalfont Concept & Accepts \\
+\midrule
+in_vector, in_matrix, in_object & an \code{mdspan} of rank 1, rank 2, or either, which is only read \\
+out_vector, out_matrix, out_object & the same, whose elements can be assigned and whose layout is
+  unique (no two indices refer to the same element); it receives the result \\
+inout_vector, inout_matrix, inout_object & the same, read and then overwritten \\
+possibly_packed_out_matrix & an \code{out_matrix}, or a matrix with \code{layout_blas_packed}
+  (\S\ref{e:packed}) \\
+scalar & a copyable, default-constructible type that is neither an \code{mdspan} nor an execution
+  policy: a scaling factor or an initial value \\
+triangle & \code{upper_triangle_t} or \code{lower_triangle_t} (\S\ref{e:tags}) \\
+diagonal_storage & \code{implicit_unit_diagonal_t} or \code{explicit_diagonal_t} (\S\ref{e:tags}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Examples.} Every example is the body of \code{main} in this program:
+\begin{lstlisting}
+#include <stdlinalg.hpp>
+#include <complex>
+#include <cstdint>
+#include <mdspan>
+#include <print>
+#include <type_traits>
+#include <vector>
+using namespace stdlinalg;
+
+int main() {
+  // the example
+}
+\end{lstlisting}
+The complete programs are in \code{docs/manual/examples/}. The script \code{generate.py} builds each
+one with GCC~16 and Clang~22, with and without optimization, and copies its output into this
+manual. \code{std::mdspan A(a.data(), 2, 3)} views the elements of \code{a} as a $2\times 3$ matrix
+stored row by row (\code{std::layout_right}), so \code{A[1, 0]} is \code{a[3]}.
+
+\subsection{Rules that apply to every function}\label{s:rules}
+
+These rules come from \std{linalg.general}{11514}{11660} and \std{linalg.reqs}{11661}{11805}. The
+entries do not repeat them.
+
+\paragraph{Sizes.} When the sizes that a precondition compares are fixed at compile time (static
+extents), a mismatch is a \emph{Mandate}: the call does not compile. When they are known only at
+run time, it is a \emph{Precondition}, which stdlinalg checks (\S\ref{s:errors}).
+
+\paragraph{Triangles.} A symmetric, Hermitian or triangular algorithm reads, or for an update
+writes, only the triangle of its matrix that its argument \code{t} names: the upper triangle is the
+elements $A_{ij}$ with $i \le j$, the lower triangle those with $i \ge j$, and both include the
+diagonal. Where it needs an element of the other triangle, a symmetric algorithm uses $A_{ji}$, a
+Hermitian algorithm uses $\bar A_{ji}$ and only the real part of each diagonal element, and a
+triangular algorithm uses zero. The other triangle may therefore hold anything. If the matrix has
+\code{layout_blas_packed}, its \code{Triangle} must be the type of \code{t}, or the call does not
+compile.
+
+\paragraph{Diagonals.} A triangular algorithm with \code{d} = \code{implicit_unit_diagonal} does not
+read the diagonal and takes each diagonal element to be one; with \code{explicit_diagonal} it reads
+it.
+
+\paragraph{Overlap.} An output argument must not overlap any other argument, unless the entry's
+\emph{Remarks} allow it. stdlinalg does not check this.
+
+\paragraph{Element types.} The elements may be of any copyable type that has the arithmetic
+operators the function uses and whose value-initialized object \code{T\{\}} acts as zero. Our tests
+use \code{float}, \code{double}, \code{std::complex<float>} and \code{std::complex<double>}.
+
+\paragraph{Accuracy.} An implementation may add terms in any order, and may use more accurate
+methods than the obvious loop, as long as it meets the complexity bound. A result can therefore
+differ from a simple loop in its last bits. Appendix~\ref{a:impl} says what stdlinalg does.
+
+\paragraph{Errors, memory and threads.} No function in stdlinalg throws an exception, allocates
+memory, or keeps mutable state between calls. An exception can come only from a user-supplied
+element type or \code{divide} function. Calls may run concurrently as long as no call writes an
+element that another call reads or writes.
+
+% ---------------------------------------------------------------------------------------------
+\section{Using stdlinalg}\label{s:using}
+
+\subsection{Requirements}
+
+stdlinalg needs a C++23 compiler whose standard library provides \code{<mdspan>}. Our continuous
+integration builds and tests it with GCC~16 and Clang~22 (with libc++) on Linux, Apple Clang on
+macOS~26, and MSVC~19.52 on Windows Server 2025. Other compilers that provide \code{<mdspan>} may
+work; we have not tested them.
+
+\subsection{Building with it}
+
+stdlinalg is header-only. With CMake, add the repository as a subdirectory and link the interface
+target; this does not build our tests:
+\begin{lstlisting}[language={}]
+add_subdirectory(stdlinalg)
+target_link_libraries(app PRIVATE stdlinalg::stdlinalg)
+\end{lstlisting}
+Without CMake, add \code{include/} to the include path and compile as C++23:
+\code{g++ -std=c++23 -I stdlinalg/include app.cpp}.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\ttfamily}l l p{0.42\linewidth}@{}}
+\toprule
+\normalfont CMake option & Default & Effect \\
+\midrule
+STDLINALG_FORCE_BUNDLED & \code{OFF} & use our implementation even if the standard library has
+  \code{<linalg>} \\
+STDLINALG_BUILD_TESTS & see effect & build the tests; \code{ON} only when stdlinalg is the top-level
+  project \\
+STDLINALG_BUILD_BENCHMARKS & \code{OFF} & build the benchmarks \\
+STDLINALG_WARNINGS_AS_ERRORS & \code{OFF} & treat compiler warnings as errors \\
+STDLINALG_SANITIZE & \code{OFF} & build the tests with AddressSanitizer and UndefinedBehaviorSanitizer \\
+STDLINALG_TEST_STD & \code{OFF} & run the tests against the standard library's \code{<linalg>} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Headers and the namespace}
+
+\code{\#include <stdlinalg.hpp>} declares all 58 names in namespace \code{stdlinalg}, the same
+names as \code{std::linalg}. If the standard library provides \code{<linalg>}
+(\code{__cpp_lib_linalg >= 202511L}), each name refers to the standard library's version;
+otherwise it refers to ours. Code written against \code{stdlinalg::} therefore compiles unchanged
+in both cases. Define \code{STDLINALG_FORCE_BUNDLED} before the include, or set the CMake option, to
+use ours regardless.
+
+Each entry's header, such as \code{<stdlinalg/blas1/dot.hpp>}, can also be included on its own. It
+always declares our version.
+
+\subsection{Errors}\label{s:errors}
+
+A call whose sizes are known at compile time and do not fit does not compile. Otherwise each
+function checks its size preconditions with the macro \code{STDLINALG_PRECONDITION}, which is
+\code{assert} by default: a build without \code{NDEBUG} stops with a message such as
+\begin{lstlisting}[style=output]
+Assertion `(detail::multipliable(A, x, y))' failed.
+\end{lstlisting}
+and a build with \code{NDEBUG} does not check. To handle a failure differently, define the macro
+before the first include:
+\begin{lstlisting}
+#include <cstdio>
+#include <cstdlib>
+#define STDLINALG_PRECONDITION(...)                     \
+  do {                                                  \
+    if (!(__VA_ARGS__)) {                               \
+      std::puts("precondition failed: " #__VA_ARGS__);  \
+      std::exit(3);                                     \
+    }                                                   \
+  } while (0)
+#include <stdlinalg.hpp>
+\end{lstlisting}
+Preconditions other than sizes, such as the rule against overlap, are not checked.
+
+% ---------------------------------------------------------------------------------------------
+\section{Tags}\label{s:tags}
+
+\entry{tags}{Tags: \code{upper_triangle}, \code{implicit_unit_diagonal}, \code{column_major}, \dots}
+  {stdlinalg/tags.hpp}{linalg.tags}{11806}{11887}{UPLO, DIAG}{JB}
+
+\field{Declarations}
+\begin{keep}\begin{lstlisting}[style=decl]
+struct column_major_t { explicit column_major_t() = default; };
+inline constexpr column_major_t column_major{};
+struct row_major_t { explicit row_major_t() = default; };
+inline constexpr row_major_t row_major{};
+struct upper_triangle_t { explicit upper_triangle_t() = default; };
+inline constexpr upper_triangle_t upper_triangle{};
+struct lower_triangle_t { explicit lower_triangle_t() = default; };
+inline constexpr lower_triangle_t lower_triangle{};
+struct implicit_unit_diagonal_t { explicit implicit_unit_diagonal_t() = default; };
+inline constexpr implicit_unit_diagonal_t implicit_unit_diagonal{};
+struct explicit_diagonal_t { explicit explicit_diagonal_t() = default; };
+inline constexpr explicit_diagonal_t explicit_diagonal{};
+\end{lstlisting}\end{keep}
+
+\field{Effects} Each tag is an empty type, with an object of that type, that selects a variant of
+an algorithm at compile time.
+\begin{itemize}
+\item \code{upper_triangle} and \code{lower_triangle} name the triangle that an algorithm accesses
+  (\S\ref{s:rules}).
+\item \code{implicit_unit_diagonal} tells a triangular algorithm to take the diagonal as one and
+  not read it; \code{explicit_diagonal} tells it to read the diagonal.
+\item \code{column_major} and \code{row_major} name the storage order of \code{layout_blas_packed}
+  (\S\ref{e:packed}).
+\end{itemize}
+
+\example{tags}
+
+\field{See also} \S\ref{s:rules}; \code{layout_blas_packed} (\S\ref{e:packed}).
+
+% ---------------------------------------------------------------------------------------------
+\section{Views and layouts}\label{s:views}
+
+A view is an \code{mdspan} over the same elements as its argument, with one part replaced:
+\code{transposed} replaces the layout, and \code{scaled} and \code{conjugated} replace the
+accessor. Making a view takes constant time and copies no elements. Views can be combined, and
+every algorithm accepts them as inputs; a transposed view of a writable matrix can also be an
+output.
+
+\entry{scaled}{\code{scaled}, \code{scaled_accessor} -- a read-only view of $\alpha x$}
+  {stdlinalg/scaled.hpp}{linalg.scaled}{12449}{12633}{ALPHA, BETA arguments}{BO}
+
+\field{Declarations}
+\sig{scaled}
+\begin{keep}\begin{lstlisting}[style=decl]
+template <class ScalingFactor, class NestedAccessor>
+class scaled_accessor {
+ public:
+  using element_type =
+      const decltype(declval<ScalingFactor>() * declval<typename NestedAccessor::element_type>());
+  using reference = remove_const_t<element_type>;
+  using data_handle_type = typename NestedAccessor::data_handle_type;
+  using offset_policy = scaled_accessor<ScalingFactor, typename NestedAccessor::offset_policy>;
+  constexpr scaled_accessor() = default;
+  template <class OtherNestedAccessor>
+  explicit(!is_convertible_v<OtherNestedAccessor, NestedAccessor>)
+  constexpr scaled_accessor(const scaled_accessor<ScalingFactor, OtherNestedAccessor>& other);
+  constexpr scaled_accessor(const ScalingFactor& s, const NestedAccessor& a);
+  constexpr reference access(data_handle_type p, size_t i) const;
+  constexpr typename offset_policy::data_handle_type offset(data_handle_type p, size_t i) const;
+  constexpr const ScalingFactor& scaling_factor() const noexcept;
+  constexpr const NestedAccessor& nested_accessor() const noexcept;
+};
+\end{lstlisting}\end{keep}
+
+\field{Returns} \code{scaled(alpha, x)} returns an \code{mdspan} with the extents, layout and data
+of \code{x} whose element \code{[i...]} is \code{alpha * x[i...]}. The product is computed each time
+an element is read, with \code{alpha} on the left, which matters for element types whose
+multiplication does not commute. The elements of \code{x} are not changed, and the result is
+read-only. \code{scaled_accessor} is the accessor that does the multiplying;
+\code{scaling_factor()} and \code{nested_accessor()} return its parts.
+
+\field{Mandates} The product type is valid and copy-constructible; \code{ScalingFactor} is
+semiregular; \code{NestedAccessor} is an accessor policy.
+
+\field{Complexity} Constant to make; one multiplication for each element read.
+
+\example{scaled}
+
+\field{See also} \code{add} (\S\ref{e:add}) for $y = \alpha x + y$; \code{scale} (\S\ref{e:scal})
+to multiply in place.
+
+\entry{conjugated}{\code{conjugated}, \code{conjugated_accessor} -- a view of $\bar x$}
+  {stdlinalg/conjugated.hpp}{linalg.conj}{12634}{12823}{--}{DN}
+
+\field{Declarations}
+\sig{conjugated}
+\begin{keep}\begin{lstlisting}[style=decl]
+template <class NestedAccessor>
+class conjugated_accessor {
+ public:
+  using element_type = const decltype(conj_if_needed(declval<typename NestedAccessor::element_type>()));
+  using reference = remove_const_t<element_type>;
+  using data_handle_type = typename NestedAccessor::data_handle_type;
+  using offset_policy = conjugated_accessor<typename NestedAccessor::offset_policy>;
+  constexpr conjugated_accessor() = default;
+  constexpr conjugated_accessor(const NestedAccessor& acc);
+  template <class OtherNestedAccessor>
+  explicit(!is_convertible_v<OtherNestedAccessor, NestedAccessor>)
+  constexpr conjugated_accessor(const conjugated_accessor<OtherNestedAccessor>& other);
+  constexpr reference access(data_handle_type p, size_t i) const;
+  constexpr typename offset_policy::data_handle_type offset(data_handle_type p, size_t i) const;
+  constexpr const NestedAccessor& nested_accessor() const noexcept;
+};
+\end{lstlisting}\end{keep}
+
+\field{Returns} \code{conjugated(a)} returns an \code{mdspan} whose elements are the complex
+conjugates of the elements of \code{a}; for complex elements it is read-only. If the elements are
+real, it returns \code{a} itself. If \code{a} is already a conjugated view, it returns the
+\code{mdspan} that \code{a} conjugates, so conjugating twice gives back the original type.
+
+\field{Complexity} Constant to make; one conjugation for each element read.
+
+\example{conjugated}
+
+\field{See also} \code{conjugate_transposed} (\S\ref{e:conjtransposed}); \code{dotc}
+(\S\ref{e:dot}); \code{matrix_rank_1_update_c} (\S\ref{e:ger}).
+
+\entry{transposed}{\code{transposed}, \code{layout_transpose} -- a view of $A^T$}
+  {stdlinalg/transposed.hpp}{linalg.transp}{12824}{13150}{TRANS = \code{'T'}}{JB}
+
+\field{Declarations}
+\sig{transposed}
+\begin{keep}\begin{lstlisting}[style=decl]
+template <class Layout>
+class layout_transpose {
+ public:
+  using nested_layout_type = Layout;
+  template <class Extents>
+  struct mapping;  // maps (i, j) to the nested mapping's (j, i); nested_mapping() returns it
+};
+\end{lstlisting}\end{keep}
+
+\field{Returns} \code{transposed(a)} returns an \code{mdspan} for the transpose of the matrix
+\code{a}: if \code{a} is $m\times n$, the result is $n\times m$ and its element \code{[j, i]} is
+\code{a[i, j]}. It refers to the same elements, and can be written through when \code{a} can.
+Where a standard layout already describes the transpose, the result uses it:
+\code{layout_left} and \code{layout_right} swap, \code{layout_stride} stays strided, the padded
+layouts swap, and a packed matrix keeps its elements but swaps both its triangle and its storage
+order. Transposing a transposed view gives back the original type. Any other layout is wrapped in
+\code{layout_transpose}, whose mapping turns $(i, j)$ into the wrapped mapping's $(j, i)$.
+
+\field{Mandates} \code{a} has rank 2.
+
+\field{Complexity} Constant.
+
+\example{transposed}
+
+\field{Notes} The padded layouts (\code{std::layout_left_padded}, \code{std::layout_right_padded})
+are handled only when the standard library defines \code{__cpp_lib_submdspan >= 202403L}. For them,
+N5054 passes a stride where the constructor expects a padding value, which breaks the
+constructor's preconditions in some cases; we construct the result with a valid padding value and
+the same stride (Appendix~\ref{a:impl}).
+
+\field{See also} \code{conjugate_transposed} (\S\ref{e:conjtransposed}); \code{copy}
+(\S\ref{e:copy}) to store $A^T$.
+
+\entry{conjtransposed}{\code{conjugate_transposed} -- a view of $A^H$}
+  {stdlinalg/conjugate_transposed.hpp}{linalg.conjtransposed}{13151}{13203}{TRANS = \code{'C'}}{DN}
+
+\field{Declarations}
+\sig{conjugate-transposed}
+
+\field{Effects} Equivalent to \code{conjugated(transposed(a))}. For complex elements the
+result is read-only.
+
+\field{Mandates} \code{a} has rank 2.
+
+\field{Complexity} Constant.
+
+\example{conjtransposed}
+
+\entry{packed}{\code{layout_blas_packed} -- one triangle, stored without gaps}
+  {stdlinalg/layout_blas_packed.hpp}{linalg.layout.packed}{11888}{12166}{SP, HP, TP storage}{ML}
+
+\field{Declarations}
+\begin{keep}\begin{lstlisting}[style=decl]
+template <class Triangle, class StorageOrder>
+class layout_blas_packed {
+ public:
+  using triangle_type = Triangle;
+  using storage_order_type = StorageOrder;
+  template <class Extents>
+  struct mapping;  // a layout mapping for square n x n extents
+};
+\end{lstlisting}\end{keep}
+
+\field{Effects} A layout that stores one triangle of a square $n\times n$ matrix in $n(n+1)/2$
+consecutive elements, in the BLAS's packed order. \code{Triangle} (\code{upper_triangle_t} or
+\code{lower_triangle_t}) selects the triangle, and \code{StorageOrder} (\code{column_major_t} or
+\code{row_major_t}) the order in which it is stored. \code{A[i, j]} and \code{A[j, i]} refer to the
+same stored element, which is what a symmetric matrix needs. Its mapping provides the usual
+members (\code{extents()}, \code{required_span_size()}, \code{operator()}, \code{stride()} and the
+\code{is_...} queries); it is not unique, because two indices share each off-diagonal element.
+
+A packed matrix can be the symmetric, Hermitian or triangular matrix of any algorithm in
+\S\ref{s:l2}--\S\ref{s:l3}, and the output of the symmetric and Hermitian updates; an output that
+requires a unique layout cannot be packed.
+
+\field{Mandates} \code{Triangle} and \code{StorageOrder} are tags as above; the extents have rank
+2, and if both are static they are equal.
+
+\field{Preconditions} The extents are square, and $n(n+1)$ is representable in the index type.
+
+\field{Complexity} Constant for each mapping call.
+
+\example{packed}
+
+\field{See also} the tags (\S\ref{e:tags}); \code{transposed} (\S\ref{e:transposed}).
+
+% ---------------------------------------------------------------------------------------------
+\section{Level 1: vectors}\label{s:l1}
+
+Level~1 algorithms work on vectors, and some of them (\code{swap_elements}, \code{scale},
+\code{copy}, \code{add}) on matrices too. Unless an entry says otherwise, each takes time linear in
+the number of elements of its largest argument (\std{linalg.algs.blas1.complexity}{13231}{13239}).
+
+\entry{lartg}{\code{setup_givens_rotation} -- compute a plane rotation}
+  {stdlinalg/blas1/givens.hpp}{linalg.algs.blas1.givens.lartg}{13242}{13295}{xLARTG (LAPACK)}{BO}
+
+\field{Declarations}
+\sig{setup-givens-rotation}
+\begin{keep}\begin{lstlisting}[style=decl]
+template <class Real>
+struct setup_givens_rotation_result { Real c; Real s; Real r; };
+template <class Real>
+struct setup_givens_rotation_result<complex<Real>> { Real c; complex<Real> s; complex<Real> r; };
+\end{lstlisting}\end{keep}
+
+\field{Returns} \code{\{c, s, r\}}, where $c$ is real, $c^2 + |s|^2 = 1$, and
+\[
+\begin{bmatrix} c & s \\ -\bar s & c \end{bmatrix}
+\begin{bmatrix} a \\ b \end{bmatrix} =
+\begin{bmatrix} r \\ 0 \end{bmatrix}.
+\]
+
+\field{Complexity} Constant.
+
+\example{lartg}
+
+\field{Notes} N5054 says that $r$ is the Euclidean norm of $(a, b)$. When $a$ is complex and not
+real, no $c$ and $s$ satisfy both that and the equation above. We follow LAPACK~3.10's
+\code{xLARTG}: $c \ge 0$, $|r|$ is the norm, and $r$ has the sign of $a$ (for complex $a$, its
+direction). So for $a < 0$, $r$ is negative, as the example's second line shows
+(Appendix~\ref{a:impl}).
+
+\field{See also} \code{apply_givens_rotation} (\S\ref{e:rot}).
+
+\entry{rot}{\code{apply_givens_rotation} -- apply a plane rotation}
+  {stdlinalg/blas1/givens.hpp}{linalg.algs.blas1.givens.rot}{13296}{13334}{xROT}{BO}
+
+\field{Declarations}
+\sig{apply-givens-rotation}
+
+\field{Effects} Applies the rotation to each pair of elements, as if \code{x} and \code{y} were the
+two rows of a matrix: $x_i \leftarrow c x_i + s y_i$ and $y_i \leftarrow -\bar s x_i + c y_i$.
+
+\field{Mandates} The static extents of \code{x} and \code{y} are compatible.
+
+\field{Preconditions} \code{x.extent(0) == y.extent(0)}.
+
+\example{rot}
+
+\field{See also} \code{setup_givens_rotation} (\S\ref{e:lartg}).
+
+\entry{swap}{\code{swap_elements} -- $x \leftrightarrow y$}
+  {stdlinalg/blas1/swap_elements.hpp}{linalg.algs.blas1.swap}{13335}{13371}{xSWAP}{ML}
+
+\field{Declarations}
+\sig{swap-elements}
+
+\field{Effects} Swaps each element of \code{x} with the corresponding element of \code{y}, for two
+vectors or two matrices.
+
+\field{Constraints} \code{x.rank() == y.rank()}.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{x.extents() == y.extents()}.
+
+\example{swap}
+
+\entry{scal}{\code{scale} -- $x \leftarrow \alpha x$}
+  {stdlinalg/blas1/scale.hpp}{linalg.algs.blas1.scal}{13372}{13394}{xSCAL}{BO}
+
+\field{Declarations}
+\sig{scale}
+
+\field{Effects} Multiplies each element of the vector or matrix \code{x} by \code{alpha}, in place,
+with \code{alpha} on the left.
+
+\example{scal}
+
+\field{See also} \code{scaled} (\S\ref{e:scaled}), to use $\alpha x$ without changing $x$.
+
+\entry{copy}{\code{copy} -- $y \leftarrow x$}
+  {stdlinalg/blas1/copy.hpp}{linalg.algs.blas1.copy}{13395}{13431}{xCOPY}{DN}
+
+\field{Declarations}
+\sig{copy}
+
+\field{Effects} Assigns each element of \code{x} to the corresponding element of \code{y}, for two
+vectors or two matrices. Copying from a view stores the view's values: \code{copy(transposed(A), B)}
+stores $A^T$ in \code{B}.
+
+\field{Constraints} \code{x.rank() == y.rank()}.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{x.extents() == y.extents()}.
+
+\example{copy}
+
+\entry{add}{\code{add} -- $z = x + y$}
+  {stdlinalg/blas1/add.hpp}{linalg.algs.blas1.add}{13432}{13469}{xAXPY}{JB}
+
+\field{Declarations}
+\sig{add}
+
+\field{Effects} Computes $z = x + y$, element by element, for three vectors or three matrices. With
+\code{scaled} it is the BLAS operation \emph{axpy}: \code{add(scaled(alpha, x), y, y)} computes
+$y = \alpha x + y$.
+
+\field{Constraints} The three ranks are equal.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{x}, \code{y} and \code{z} have equal extents.
+
+\field{Remarks} \code{z} may be the same object as \code{x} or \code{y}.
+
+\example{add}
+
+\entry{dot}{\code{dot}, \code{dotc} -- dot products}
+  {stdlinalg/blas1/dot.hpp}{linalg.algs.blas1.dot}{13470}{13620}{xDOT, xDOTU, xDOTC}{DN}
+
+\field{Declarations}
+\sig{dot}
+\sig{dotc}
+
+\field{Returns} \code{dot} returns $\mathit{init} + \sum_i v1_i\, v2_i$, without conjugation.
+\code{dotc} conjugates the first vector: $\mathit{init} + \sum_i \overline{v1_i}\, v2_i$, so
+\code{dotc(v, v)} is the squared length of \code{v}. Without \code{init}, the sum starts from
+\code{T\{\}}, where \code{T} is the type of \code{v1[i] * v2[i]}.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{v1.extent(0) == v2.extent(0)}.
+
+\field{Remarks} If \code{Scalar} is more precise than the elements, for example \code{double} for
+\code{float} vectors, the sum is computed in \code{Scalar}'s precision.
+
+\example{dot}
+
+\field{See also} \code{vector_two_norm} (\S\ref{e:nrm2}); \code{conjugated} (\S\ref{e:conjugated}).
+
+\entry{nrm2}{\code{vector_two_norm} -- $\|x\|_2$}
+  {stdlinalg/blas1/vector_two_norm.hpp}{linalg.algs.blas1.nrm2}{13621}{13698}{xNRM2}{JB}
+
+\field{Declarations}
+\sig{vector-two-norm}
+
+\field{Returns} $\sqrt{|\mathit{init}|^2 + \sum_i |v_i|^2}$, which for \code{init} = 0 is the
+Euclidean length of \code{v}. Without \code{init}, the result has the type of $|v_i|^2$.
+
+\field{Mandates} The elements and \code{Scalar} are floating-point or complex.
+
+\field{Remarks} As for \code{dot}, a more precise \code{Scalar} is used for the sum.
+
+\example{nrm2}
+
+\field{Notes} We scale the sum (Blue's method, as in the reference BLAS \code{xNRM2}), so the result
+neither overflows nor underflows when the squares of the elements would, as the example shows.
+
+\entry{asum}{\code{vector_abs_sum} -- $\sum_i |x_i|$}
+  {stdlinalg/blas1/vector_abs_sum.hpp}{linalg.algs.blas1.asum}{13699}{13781}{xASUM}{BO}
+
+\field{Declarations}
+\sig{vector-abs-sum}
+
+\field{Returns} $\mathit{init} + \sum_i |v_i|$ for real elements. For complex elements each term is
+$|\mathrm{Re}\, v_i| + |\mathrm{Im}\, v_i|$, not the modulus, as in the BLAS. Without \code{init}
+the result has the element type, so for a complex vector it is complex; pass a real \code{init}
+for a real result.
+
+\field{Mandates} The sum is convertible to \code{Scalar}.
+
+\example{asum}
+
+\entry{iamax}{\code{vector_idx_abs_max} -- the index of the largest $|x_i|$}
+  {stdlinalg/blas1/vector_idx_abs_max.hpp}{linalg.algs.blas1.iamax}{13782}{13828}{IxAMAX}{JB}
+
+\field{Declarations}
+\sig{vector-idx-abs-max}
+
+\field{Returns} The index of the first element with the largest absolute value; for complex
+elements, the largest $|\mathrm{Re}\, v_i| + |\mathrm{Im}\, v_i|$, as in the BLAS. If \code{v} is
+empty, \code{numeric_limits<size_type>::max()}. Indices start at zero, unlike the BLAS's.
+
+\field{Mandates} The absolute values can be compared with \code{<}.
+
+\example{iamax}
+
+\entry{frob}{\code{matrix_frob_norm} -- $\|A\|_F$}
+  {stdlinalg/blas1/matrix_frob_norm.hpp}{linalg.algs.blas1.matfrobnorm}{13829}{13909}{--}{DN}
+
+\field{Declarations}
+\sig{matrix-frob-norm}
+
+\field{Returns} $\sqrt{|\mathit{init}|^2 + \sum_{i,j} |A_{ij}|^2}$, which for \code{init} = 0 is the
+Frobenius norm of \code{A}.
+
+\field{Mandates} The elements and \code{Scalar} are floating-point or complex.
+
+\example{frob}
+
+\field{Notes} Like \code{vector_two_norm} (\S\ref{e:nrm2}), we scale the sum so that it neither
+overflows nor underflows.
+
+\entry{onenorm}{\code{matrix_one_norm} -- $\|A\|_1$, the largest column sum}
+  {stdlinalg/blas1/matrix_one_norm.hpp}{linalg.algs.blas1.matonenorm}{13910}{13983}{--}{BO}
+
+\field{Declarations}
+\sig{matrix-one-norm}
+
+\field{Returns} $\mathit{init} + \max_j \sum_i |A_{ij}|$, or \code{init} if \code{A} has no
+columns.
+
+\field{Mandates} The absolute value of an element is convertible to \code{Scalar}.
+
+\example{onenorm}
+
+\field{See also} \code{matrix_inf_norm} (\S\ref{e:infnorm}).
+
+\entry{infnorm}{\code{matrix_inf_norm} -- $\|A\|_\infty$, the largest row sum}
+  {stdlinalg/blas1/matrix_inf_norm.hpp}{linalg.algs.blas1.matinfnorm}{13984}{14060}{--}{BO}
+
+\field{Declarations}
+\sig{matrix-inf-norm}
+
+\field{Returns} $\mathit{init} + \max_i \sum_j |A_{ij}|$, or \code{init} if \code{A} has no rows.
+
+\field{Mandates} The absolute value of an element is convertible to \code{Scalar}.
+
+\example{infnorm}
+
+\field{Notes} We compute it as the one norm of \code{transposed(A)}, a view, so nothing is copied.
+
+% ---------------------------------------------------------------------------------------------
+\section{Level 2: a matrix and vectors}\label{s:l2}
+
+Level~2 algorithms combine one matrix with one or two vectors and take time proportional to the
+number of elements of the matrix.
+
+\entry{gemv}{\code{matrix_vector_product} -- $y = Ax$}
+  {stdlinalg/blas2/matrix_vector_product.hpp}{linalg.algs.blas2.gemv}{14063}{14165}{xGEMV}{DN}
+
+\field{Declarations}
+\sig{matrix-vector-product}
+
+\field{Effects} Computes $y = Ax$, or $z = y + Ax$ with the four-argument overload. For $y = A^Tx$
+pass \code{transposed(A)}; for $y = \alpha Ax + \beta y$ pass \code{scaled(alpha, A)} and
+\code{scaled(beta, y)}.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $m\times n$, \code{x} has $n$ elements, and \code{y} (and
+\code{z}) have $m$.
+
+\field{Complexity} $O(mn)$.
+
+\field{Remarks} \code{z} may be the same object as \code{y}.
+
+\example{gemv}
+
+\field{See also} the symmetric, Hermitian and triangular products (\S\ref{e:symv}--\S\ref{e:trmv}).
+
+\entry{symv}{\code{symmetric_matrix_vector_product} -- $y = Ax$, $A$ symmetric}
+  {stdlinalg/blas2/symmetric_matrix_vector_product.hpp}{linalg.algs.blas2.symv}{14166}{14256}{xSYMV, xSPMV}{BO}
+
+\field{Declarations}
+\sig{symmetric-matrix-vector-product}
+
+\field{Effects} Computes $y = Ax$, or $z = y + Ax$, for a symmetric $A$ of which only the triangle
+\code{t} is read. \code{A} may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $n\times n$, and \code{x}, \code{y} (and \code{z}) have $n$
+elements.
+
+\field{Complexity} $O(n^2)$.
+
+\field{Remarks} \code{z} may be the same object as \code{y}.
+
+\example{symv}
+
+\entry{hemv}{\code{hermitian_matrix_vector_product} -- $y = Ax$, $A$ Hermitian}
+  {stdlinalg/blas2/hermitian_matrix_vector_product.hpp}{linalg.algs.blas2.hemv}{14257}{14346}{xHEMV, xHPMV}{DN}
+
+\field{Declarations}
+\sig{hermitian-matrix-vector-product}
+
+\field{Effects} Computes $y = Ax$, or $z = y + Ax$, for a Hermitian $A$ ($A = A^H$) of which only the
+triangle \code{t} is read; the other triangle is taken as the conjugate, and only the real part of
+the diagonal is used. \code{A} may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $n\times n$, and \code{x}, \code{y} (and \code{z}) have $n$
+elements.
+
+\field{Complexity} $O(n^2)$.
+
+\field{Remarks} \code{z} may be the same object as \code{y}.
+
+\example{hemv}
+
+\entry{trmv}{\code{triangular_matrix_vector_product} -- $y = Ax$, $A$ triangular}
+  {stdlinalg/blas2/triangular_matrix_vector_product.hpp}{linalg.algs.blas2.trmv}{14347}{14484}{xTRMV, xTPMV}{JB}
+
+\field{Declarations}
+\sig{triangular-matrix-vector-product}
+
+\field{Effects} Computes $y = Ax$, $y \leftarrow Ay$ (the overload with one vector), or $z = y + Ax$,
+for a triangular $A$ that is zero outside the triangle \code{t}; \code{d} says whether its diagonal
+is read or taken as one. \code{A} may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $n\times n$, and every vector has $n$ elements.
+
+\field{Complexity} $O(n^2)$.
+
+\field{Remarks} \code{z} may be the same object as \code{y}.
+
+\example{trmv}
+
+\field{See also} \code{triangular_matrix_vector_solve} (\S\ref{e:trsv}).
+
+\entry{trsv}{\code{triangular_matrix_vector_solve} -- solve $Ax = b$}
+  {stdlinalg/blas2/triangular_matrix_vector_solve.hpp}{linalg.algs.blas2.trsv}{14485}{14661}{xTRSV, xTPSV}{JB}
+
+\field{Declarations}
+\sig{triangular-matrix-vector-solve}
+
+\field{Effects} Computes $x$ such that $Ax = b$, for a triangular $A$ (\code{t}, \code{d} as above),
+and writes it to \code{x}; the overloads without \code{x} overwrite \code{b}. \code{divide(p, q)}
+computes $p q^{-1}$; the overloads without it use \code{std::divides<void>}. If no solution exists,
+the elements of the result are valid but unspecified. \code{A} may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $n\times n$, and \code{b} (and \code{x}) have $n$ elements.
+
+\field{Complexity} $O(n^2)$.
+
+\example{trsv}
+
+\field{See also} \code{triangular_matrix_matrix_left_solve} (\S\ref{e:trsm}) for many right-hand
+sides.
+
+\entry{ger}{\code{matrix_rank_1_update}, \code{matrix_rank_1_update_c} -- $A = xy^T$}
+  {stdlinalg/blas2/rank_1_update.hpp}{linalg.algs.blas2.rank1}{14662}{14810}{xGER, xGERU, xGERC}{ML}
+
+\field{Declarations}
+\sig{matrix-rank-1-update}
+\sig{matrix-rank-1-update-c}
+
+\field{Effects} \code{matrix_rank_1_update} computes the outer product $A = xy^T$, or $A = E + xy^T$
+with \code{E}. \code{matrix_rank_1_update_c} conjugates \code{y}: $A = xy^H$ or $A = E + xy^H$.
+Unlike the BLAS, the overloads without \code{E} overwrite \code{A}; to add to \code{A}, pass it as
+both \code{E} and \code{A}.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} (and \code{E}) are $m\times n$, \code{x} has $m$ elements and
+\code{y} has $n$.
+
+\field{Complexity} $O(mn)$.
+
+\field{Remarks} \code{A} may be the same object as \code{E}.
+
+\example{ger}
+
+\entry{syr}{\code{symmetric_matrix_rank_1_update}, \code{hermitian_matrix_rank_1_update} -- $A = \alpha xx^T$}
+  {stdlinalg/blas2/symmetric_hermitian_rank_1_update.hpp}{linalg.algs.blas2.symherrank1}{14811}{14984}{xSYR, xSPR, xHER, xHPR}{ML}
+
+\field{Declarations}
+\sig{symmetric-matrix-rank-1-update}
+\sig{hermitian-matrix-rank-1-update}
+
+\field{Effects} The symmetric versions compute $A = \alpha xx^T$, or $A = E + \alpha xx^T$; the
+Hermitian versions compute $A = \alpha xx^H$, or $A = E + \alpha xx^H$, using only the real part of
+\code{alpha}. Only the triangle \code{t} of \code{A} is written, and only that triangle of \code{E}
+is read; the other triangle of \code{A} is not changed. \code{A} may be packed. Pass
+$\alpha = -1$ to subtract.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} (and \code{E}) are $n\times n$, and \code{x} has $n$ elements.
+
+\field{Complexity} $O(n^2)$.
+
+\field{Remarks} \code{A} may be the same object as \code{E}.
+
+\example{syr}
+
+\entry{syr2}{\code{symmetric_matrix_rank_2_update}, \code{hermitian_matrix_rank_2_update} -- $A = xy^T + yx^T$}
+  {stdlinalg/blas2/symmetric_hermitian_rank_2_update.hpp}{linalg.algs.blas2.rank2}{14985}{15157}{xSYR2, xSPR2, xHER2, xHPR2}{ML}
+
+\field{Declarations}
+\sig{symmetric-matrix-rank-2-update}
+\sig{hermitian-matrix-rank-2-update}
+
+\field{Effects} The symmetric versions compute $A = xy^T + yx^T$, or $A = E + xy^T + yx^T$; the
+Hermitian versions compute $A = xy^H + yx^H$, or $A = E + xy^H + yx^H$. As in \S\ref{e:syr}, only
+the triangle \code{t} of \code{A} is written and only that triangle of \code{E} is read. \code{A}
+may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} (and \code{E}) are $n\times n$, and \code{x} and \code{y} have $n$
+elements.
+
+\field{Complexity} $O(n^2)$.
+
+\field{Remarks} \code{A} may be the same object as \code{E}.
+
+\example{syr2}
+
+% ---------------------------------------------------------------------------------------------
+\section{Level 3: matrices}\label{s:l3}
+
+Level~3 algorithms combine matrices. For $C = AB$ with $A$ of size $m\times k$ and $B$ of size
+$k\times n$, they take time proportional to $mkn$.
+
+\entry{gemm}{\code{matrix_product} -- $C = AB$}
+  {stdlinalg/blas3/matrix_product.hpp}{linalg.algs.blas3.gemm}{15160}{15225}{xGEMM}{DN}
+
+\field{Declarations}
+\sig{matrix-product}
+
+\field{Effects} Computes $C = AB$, or $C = E + AB$ with \code{E}. Transposes, conjugates and
+scaling factors are passed as views.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $m\times k$, \code{B} is $k\times n$, and \code{C} (and \code{E})
+are $m\times n$.
+
+\field{Complexity} $O(mkn)$.
+
+\field{Remarks} \code{C} may be the same object as \code{E}.
+
+\example{gemm}
+
+\entry{symm}{\code{symmetric_matrix_product}, \code{hermitian_matrix_product} -- $C = AB$, $A$ or $B$ symmetric}
+  {stdlinalg/blas3/symmetric_hermitian_matrix_product.hpp}{linalg.algs.blas3.xxmm}{15226}{15492}{xSYMM, xHEMM}{ML}
+
+\field{Declarations}
+\sig{symmetric-matrix-product}
+\sig{hermitian-matrix-product}
+
+\field{Effects} Computes $C = AB$, or $C = E + AB$, where the matrix just before \code{t} is
+symmetric (or Hermitian) and only its triangle \code{t} is read: in \code{(A, t, B, C)} it is
+\code{A}, and in \code{(A, B, t, C)} it is \code{B}. That matrix may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} The symmetric or Hermitian matrix is square, \code{A} is $m\times k$,
+\code{B} is $k\times n$, and \code{C} (and \code{E}) are $m\times n$.
+
+\field{Complexity} $O(mkn)$.
+
+\field{Remarks} \code{C} may be the same object as \code{E}.
+
+\example{symm}
+
+\field{Notes} These functions do not compile when the symmetric matrix has a different index type
+from the other matrices, for example \code{int} and \code{size_t} (\issue{107}, Appendix~\ref{a:not}).
+\code{symmetric_matrix_product} runs at a third to a half of the reference BLAS's speed, because
+its loops visit the matrices in a poor order (Appendix~\ref{a:not}).
+
+\entry{trmm}{\code{triangular_matrix_product} -- $C = AB$, $A$ or $B$ triangular}
+  {stdlinalg/blas3/triangular_matrix_product.hpp}{linalg.algs.blas3.xxmm}{15226}{15492}{xTRMM}{BO}
+
+\field{Declarations}
+\sig{triangular-matrix-product}
+
+\field{Effects} Computes $C = AB$, or $C = E + AB$, where the matrix just before \code{t} is
+triangular (\code{t}, \code{d} as in \S\ref{s:rules}): in \code{(A, t, d, B, C)} it is \code{A},
+and in \code{(A, B, t, d, C)} it is \code{B}. That matrix may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} The triangular matrix is square, and the sizes are as for
+\code{matrix_product}.
+
+\field{Complexity} $O(mkn)$.
+
+\field{Remarks} \code{C} may be the same object as \code{E}.
+
+\example{trmm}
+
+\field{See also} \code{triangular_matrix_left_product} and \code{_right_product}
+(\S\ref{e:trmminplace}), which overwrite their argument.
+
+\entry{trmminplace}{\code{triangular_matrix_left_product}, \code{triangular_matrix_right_product} -- \mbox{$C \leftarrow AC$, $C \leftarrow CA$}}
+  {stdlinalg/blas3/triangular_matrix_product.hpp}{linalg.algs.blas3.trmm}{15493}{15592}{xTRMM}{BO}
+
+\field{Declarations}
+\sig{triangular-matrix-left-product}
+\sig{triangular-matrix-right-product}
+
+\field{Effects} \code{triangular_matrix_left_product} overwrites \code{C} with $AC$, and
+\code{triangular_matrix_right_product} with $CA$, for a triangular $A$. \code{A} may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is square. For the left product \code{A} is $m\times m$ and \code{C}
+is $m\times n$; for the right product \code{A} is $n\times n$.
+
+\field{Complexity} $O(m^2 n)$ for the left product and $O(mn^2)$ for the right product. N5054
+gives $O(m^3)$ for the left product, which cannot be met when $n > m$ (Appendix~\ref{a:impl}).
+
+\example{trmminplace}
+
+\entry{syrk}{\code{symmetric_matrix_rank_k_update}, \code{hermitian_matrix_rank_k_update} -- $C = \alpha AA^T$}
+  {stdlinalg/blas3/symmetric_hermitian_rank_k_update.hpp}{linalg.algs.blas3.rankk}{15593}{15737}{xSYRK, xHERK}{ML}
+
+\field{Declarations}
+\sig{symmetric-matrix-rank-k-update}
+\sig{hermitian-matrix-rank-k-update}
+
+\field{Effects} The symmetric versions compute $C = \alpha AA^T$, or $C = E + \alpha AA^T$; the
+Hermitian versions compute $C = \alpha AA^H$, or $C = E + \alpha AA^H$, using only the real part of
+\code{alpha}. Only the triangle \code{t} of \code{C} is written, and only that triangle of
+\code{E} is read. \code{C} may be packed. For $A^TA$, pass \code{transposed(A)}.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $n\times k$, and \code{C} (and \code{E}) are $n\times n$.
+
+\field{Complexity} $O(n^2 k)$.
+
+\field{Remarks} \code{C} may be the same object as \code{E}.
+
+\example{syrk}
+
+\field{Notes} \code{symmetric_matrix_rank_k_update} runs at less than half of the reference
+BLAS's speed, because its loops visit the matrices in a poor order (Appendix~\ref{a:not}).
+
+\entry{syr2k}{\code{symmetric_matrix_rank_2k_update}, \code{hermitian_matrix_rank_2k_update} -- \mbox{$C = AB^T + BA^T$}}
+  {stdlinalg/blas3/symmetric_hermitian_rank_2k_update.hpp}{linalg.algs.blas3.rank2k}{15738}{15887}{xSYR2K, xHER2K}{ML}
+
+\field{Declarations}
+\sig{symmetric-matrix-rank-2k-update}
+\sig{hermitian-matrix-rank-2k-update}
+
+\field{Effects} The symmetric versions compute $C = AB^T + BA^T$, or $C = E + AB^T + BA^T$; the
+Hermitian versions compute $C = AB^H + BA^H$, or $C = E + AB^H + BA^H$. As in \S\ref{e:syrk}, only
+the triangle \code{t} of \code{C} is written and only that triangle of \code{E} is read. \code{C}
+may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} and \code{B} are $n\times k$, and \code{C} (and \code{E}) are
+$n\times n$.
+
+\field{Complexity} $O(n^2 k)$.
+
+\field{Remarks} \code{C} may be the same object as \code{E}.
+
+\example{syr2k}
+
+\entry{trsm}{\code{triangular_matrix_matrix_left_solve}, \code{triangular_matrix_matrix_right_solve} -- \mbox{solve $AX = B$ or $XA = B$}}
+  {stdlinalg/blas3/triangular_matrix_matrix_solve.hpp}{linalg.algs.blas3.trsm}{15888}{16294}{xTRSM}{JB}
+
+\field{Declarations}
+\sig{triangular-matrix-matrix-left-solve}
+\sig{triangular-matrix-matrix-right-solve}
+
+\field{Effects} Computes $X$ such that $AX = B$ (left solve) or $XA = B$ (right solve), for a
+triangular $A$ (\code{t}, \code{d} as in \S\ref{s:rules}), and writes it to \code{X}; the
+overloads without \code{X} overwrite \code{B}. This solves one triangular system for each column
+(left) or row (right) of $B$. \code{divide} is as in \S\ref{e:trsv}. If no solution exists, the
+elements of the result are valid but unspecified. \code{A} may be packed.
+
+\field{Mandates} The static extents are compatible.
+
+\field{Preconditions} \code{A} is $n\times n$. For the left solve, \code{B} (and \code{X}) are
+$n\times m$; for the right solve they are $m\times n$.
+
+\field{Complexity} $O(n^2 m)$. N5054 gives other bounds for three of the four forms, which cannot
+always be met: $O(nm^2)$ for the out-of-place left solve, and $O(n^3)$ for both in-place solves,
+whose bounds were exchanged (Appendix~\ref{a:impl}).
+
+\example{trsm}
+
+\field{Notes} The right solve is the left solve applied to transposed views ($XA = B$ is
+$A^TX^T = B^T$), with the factors kept in their original order; nothing is copied.
+
+% ---------------------------------------------------------------------------------------------
+\appendix
+
+\section{Quick reference}\label{a:quick}
+
+\begin{small}
+\begin{longtable}{@{}l >{\raggedright\arraybackslash}p{0.37\linewidth} >{\raggedright\arraybackslash}p{0.23\linewidth} >{\raggedright\arraybackslash}p{0.17\linewidth} l@{}}
+\toprule
+\S & Names & Computes & BLAS & Author \\
+\midrule
+\endhead
+\ref{e:tags} & tags & which triangle, diagonal or order & UPLO, DIAG & JB \\
+\ref{e:scaled} & \code{scaled}, \code{scaled_accessor} & view of $\alpha x$ & ALPHA & BO \\
+\ref{e:conjugated} & \code{conjugated}, \code{conjugated_accessor} & view of $\bar x$ & & DN \\
+\ref{e:transposed} & \code{transposed}, \code{layout_transpose} & view of $A^T$ & TRANS = \code{'T'} & JB \\
+\ref{e:conjtransposed} & \code{conjugate_transposed} & view of $A^H$ & TRANS = \code{'C'} & DN \\
+\ref{e:packed} & \code{layout_blas_packed} & one triangle, packed & SP, HP, TP & ML \\
+\ref{e:lartg} & \code{setup_givens_rotation} & a plane rotation & xLARTG & BO \\
+\ref{e:rot} & \code{apply_givens_rotation} & rotate pairs & xROT & BO \\
+\ref{e:swap} & \code{swap_elements} & $x \leftrightarrow y$ & xSWAP & ML \\
+\ref{e:scal} & \code{scale} & $x \leftarrow \alpha x$ & xSCAL & BO \\
+\ref{e:copy} & \code{copy} & $y \leftarrow x$ & xCOPY & DN \\
+\ref{e:add} & \code{add} & $z = x + y$ & xAXPY & JB \\
+\ref{e:dot} & \code{dot}, \code{dotc} & $\sum x_i y_i$, $\sum \bar x_i y_i$ & xDOT, xDOTU, xDOTC & DN \\
+\ref{e:nrm2} & \code{vector_two_norm} & $\|x\|_2$ & xNRM2 & JB \\
+\ref{e:asum} & \code{vector_abs_sum} & $\sum |x_i|$ & xASUM & BO \\
+\ref{e:iamax} & \code{vector_idx_abs_max} & index of the largest $|x_i|$ & IxAMAX & JB \\
+\ref{e:frob} & \code{matrix_frob_norm} & $\|A\|_F$ & & DN \\
+\ref{e:onenorm} & \code{matrix_one_norm} & $\|A\|_1$ & & BO \\
+\ref{e:infnorm} & \code{matrix_inf_norm} & $\|A\|_\infty$ & & BO \\
+\ref{e:gemv} & \code{matrix_vector_product} & $y = Ax$ & xGEMV & DN \\
+\ref{e:symv} & \code{symmetric_matrix_vector_product} & $y = Ax$, $A$ symmetric & xSYMV, xSPMV & BO \\
+\ref{e:hemv} & \code{hermitian_matrix_vector_product} & $y = Ax$, $A$ Hermitian & xHEMV, xHPMV & DN \\
+\ref{e:trmv} & \code{triangular_matrix_vector_product} & $y = Ax$, $A$ triangular & xTRMV, xTPMV & JB \\
+\ref{e:trsv} & \code{triangular_matrix_vector_solve} & solve $Ax = b$ & xTRSV, xTPSV & JB \\
+\ref{e:ger} & \code{matrix_rank_1_update}, \code{_c} & $A = xy^T$, $xy^H$ & xGER, xGERU, xGERC & ML \\
+\ref{e:syr} & \code{symmetric_},\newline \code{hermitian_matrix_rank_1_update} & $A = \alpha xx^T$ & xSYR, xSPR, xHER, xHPR & ML \\
+\ref{e:syr2} & \code{symmetric_},\newline \code{hermitian_matrix_rank_2_update} & $A = xy^T + yx^T$ & xSYR2, xSPR2, xHER2, xHPR2 & ML \\
+\ref{e:gemm} & \code{matrix_product} & $C = AB$ & xGEMM & DN \\
+\ref{e:symm} & \code{symmetric_},\newline \code{hermitian_matrix_product} & $C = AB$, one symmetric & xSYMM, xHEMM & ML \\
+\ref{e:trmm} & \code{triangular_matrix_product} & $C = AB$, one triangular & xTRMM & BO \\
+\ref{e:trmminplace} & \code{triangular_matrix_left_product},\newline \code{_right_product} & $C \leftarrow AC$, $CA$ & xTRMM & BO \\
+\ref{e:syrk} & \code{symmetric_},\newline \code{hermitian_matrix_rank_k_update} & $C = \alpha AA^T$ & xSYRK, xHERK & ML \\
+\ref{e:syr2k} & \code{symmetric_},\newline \code{hermitian_matrix_rank_2k_update} & $C = AB^T + BA^T$ & xSYR2K, xHER2K & ML \\
+\ref{e:trsm} & \code{triangular_matrix_matrix_left_solve},\newline \code{_right_solve} & solve $AX = B$, $XA = B$ & xTRSM & JB \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\paragraph{From BLAS names to stdlinalg.} A BLAS routine's name encodes the element type, the kind
+of matrix and the operation; stdlinalg takes the element type from the \code{mdspan} and spells the
+rest out.
+
+\begin{center}\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45\linewidth} >{\raggedright\arraybackslash}p{0.5\linewidth}@{}}
+\toprule
+In a BLAS name or call & In stdlinalg \\
+\midrule
+first letter S, D, C, Z (the ``x'' above) & the element type of the \code{mdspan} \\
+GE, SY, HE, TR (general, symmetric, Hermitian, triangular) & \code{matrix_}, \code{symmetric_},
+  \code{hermitian_}, \code{triangular_} \\
+SP, HP, TP (packed) & the same function, given a \code{layout_blas_packed} matrix \\
+MV, MM (matrix--vector, matrix--matrix product) & \code{_vector_product}, \code{_product} \\
+SV, SM (solve, one or many right-hand sides) & \code{_vector_solve}, \code{_matrix_left_solve},
+  \code{_matrix_right_solve} \\
+R, R2, RK, R2K (rank-1, -2, -k, -2k update) & \code{_rank_1_update}, \code{_rank_2_update},
+  \code{_rank_k_update}, \code{_rank_2k_update} \\
+suffix C (DOTC conjugates the first vector, GERC the second) & \code{dotc},
+  \code{matrix_rank_1_update_c}, which do the same \\
+TRANS = \code{'T'} or \code{'C'} & \code{transposed(A)} or \code{conjugate_transposed(A)} \\
+ALPHA, BETA & \code{scaled(alpha, A)}; \code{scaled(beta, y)} as the added argument \\
+UPLO, DIAG, SIDE & \code{t}, \code{d}, and \code{left} or \code{right} in the name \\
+M, N, K, LDA, INCX (sizes, leading dimensions, increments) & the \code{mdspan}'s extents and layout \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent For example, \code{cblas_dgemv(CblasRowMajor, CblasNoTrans, m, n, alpha, a, n, x, 1, beta,
+y, 1)} computes $y = \alpha Ax + \beta y$ with twelve arguments; in stdlinalg it is
+\code{matrix_vector_product(scaled(alpha, A), x, scaled(beta, y), y)}.
+
+\section{Differences from the BLAS}\label{a:blas}
+
+\begin{itemize}
+\item \textbf{Indices start at zero.} \code{vector_idx_abs_max} returns a zero-based index, and the
+  largest \code{size_type} for an empty vector (\S\ref{e:iamax}).
+\item \textbf{Sizes travel with the data.} There are no size, leading-dimension or increment
+  arguments to get wrong: an \code{mdspan} carries its extents and layout, and stdlinalg checks
+  that they fit (\S\ref{s:errors}).
+\item \textbf{$\beta = 0$ does not ignore the old values.} The BLAS does not read $y$ when
+  $\beta = 0$. In stdlinalg, \code{scaled(0.0, y)} still reads $y$, so a NaN in $y$ gives a NaN in
+  the result. To overwrite, call the overload that does not add.
+\item \textbf{``Updates'' without \code{E} overwrite.} \code{matrix_rank_1_update(x, y, A)} sets
+  $A = xy^T$; the BLAS's \code{xGER} adds to $A$. To add, pass \code{A} as both \code{E} and the
+  output. The same holds for the rank-1, rank-2, rank-k and rank-2k updates.
+\item \textbf{The default layout is row-major.} \code{std::mdspan A(p, m, n)} is row-major
+  (\code{layout_right}); the reference BLAS is column-major. stdlinalg accepts both, and
+  \code{layout_stride} for anything else.
+\item \textbf{Errors are Mandates and Preconditions.} The BLAS reports an invalid argument through
+  \code{XERBLA}. In stdlinalg a size mismatch is a compile-time error when the sizes are static and
+  a precondition violation otherwise (\S\ref{s:errors}).
+\item \textbf{Any element type.} The BLAS has four element types; stdlinalg accepts any type that
+  behaves like a number, and an \code{init} or \code{Scalar} of higher precision makes a sum more
+  precise (\S\ref{e:dot}).
+\item \textbf{Givens rotations follow LAPACK.} \code{setup_givens_rotation} corresponds to LAPACK's
+  \code{xLARTG}, not the BLAS's \code{xROTG} (\S\ref{e:lartg}).
+\item \textbf{Packed storage in both orders.} \code{layout_blas_packed} stores either triangle by
+  rows or by columns (\S\ref{e:packed}).
+\end{itemize}
+
+\section{Implementation-specific behavior}\label{a:impl}
+
+Where N5054 leaves a choice to the implementation, or where we depart from its text, stdlinalg
+behaves as follows. The headings are the entries concerned.
+
+\paragraph{Rules (\S\ref{s:rules}): order and accuracy of sums.} The standard lets an
+implementation add terms in any order and use more accurate methods. stdlinalg adds terms in index
+order, in the precision of the output or of \code{Scalar}, except: \code{vector_two_norm} and
+\code{matrix_frob_norm} scale their sums (Blue's method); \code{vector_abs_sum} adds $|\mathrm{Re}|$
+and $|\mathrm{Im}|$ separately in \code{Scalar}'s precision; and \code{matrix_one_norm} converts
+each complex element to \code{Scalar}'s precision before taking its absolute value. These choices avoid overflow.
+
+\paragraph{Errors (\S\ref{s:errors}): preconditions.} Violating a precondition is undefined
+behavior. stdlinalg checks every size precondition with \code{STDLINALG_PRECONDITION}, so a
+mismatch stops a debug build; it does not check overlap.
+
+\paragraph{\code{triangular_matrix_vector_solve}, \code{triangular_matrix_matrix_left_solve} and
+\code{_right_solve} (\S\ref{e:trsv}, \S\ref{e:trsm}): no solution.} The standard leaves the result
+unspecified. stdlinalg solves by substitution, so for floating-point elements a zero on the
+diagonal gives infinities or NaNs.
+
+\paragraph{Loop order.} The standard does not say in which order an algorithm visits the elements.
+\code{matrix_vector_product}, \code{triangular_matrix_vector_product} and
+\code{triangular_matrix_vector_solve} walk a column-major matrix by columns and a row-major one by
+rows; \code{matrix_product} builds a column-major result column by column and any other result row
+by row; and the matrix solves treat a column-major result one column at a time. Choosing the layout
+that matches the work makes a call faster; the Design document gives the measurements.
+
+\paragraph{\code{transposed} (\S\ref{e:transposed}): padded layouts.} N5054 constructs the result
+for \code{layout_left_padded} and \code{layout_right_padded} with \code{a.mapping().stride(1)} (or
+\code{stride(0)}) as the padding value. That breaks the padded mapping's preconditions when the
+padding value is static and does not divide the extent, or when the padded extent is zero. We pass
+a padding value that gives the same stride.
+
+\paragraph{\code{setup_givens_rotation} (\S\ref{e:lartg}): the sign of $r$.} N5054 says that $r$ is
+the Euclidean norm of $(a, b)$, which cannot hold for complex $a$ and disagrees with \code{xLARTG},
+which the standard cites, for real $a < 0$. We follow LAPACK~3.10: $c \ge 0$, $|r|$ is the norm, and
+$r$ has the sign or direction of $a$.
+
+\paragraph{Complexity clauses.} Three bounds in N5054 are wrong, although no function computes
+anything different because of them. For \code{triangular_matrix_matrix_left_solve} with an output
+\code{X}, the bound $O(nm^2)$ should be $O(n^2m)$; the bounds of the two in-place matrix solves were
+exchanged when LWG issue~4137 was applied, so each reads $O(n^3)$; and
+\code{triangular_matrix_left_product}'s $O(m^3)$ should be $O(m^2n)$. Our loops take the corrected
+time. These three, with the two deviations above, are described in \issue{56}; none has been
+submitted to the standards committee yet.
+
+\section{Not provided, and known issues}\label{a:not}
+
+\paragraph{Execution policies.} The standard also declares every algorithm except
+\code{setup_givens_rotation} with a leading execution policy argument. stdlinalg does not provide
+those overloads (\issue{34}), so such a call does not compile. GCC reports
+\begin{lstlisting}[style=output]
+error: no matching function for call to 'scale(const __pstl::execution::v1::parallel_policy&, double, ...)'
+\end{lstlisting}
+
+\paragraph{C++20.} stdlinalg needs C++23's \code{<mdspan>}. Compiled as C++20, the first error is
+\begin{lstlisting}[style=output]
+error: 'mdspan' is not a member of 'std'
+\end{lstlisting}
+A port to C++20 through the Kokkos \code{mdspan} is written but not merged (\issue{72}, \issue{73}).
+
+\paragraph{Mixed index types in \code{symmetric_matrix_product} and \code{hermitian_matrix_product}.}
+A call whose matrices have different index types, such as \code{int} and \code{size_t}, does not
+compile (\issue{107}); GCC reports \code{no matching function for call to 'offdiag_at<...>'}. Use one
+index type until it is fixed. The other algorithms accept mixed index types.
+
+\paragraph{Two slow loops.} \code{symmetric_matrix_product} and
+\code{symmetric_matrix_rank_k_update} visit the rows of column-major matrices, and run at a third
+to a half of the reference BLAS's speed on our benchmark machine. The other Level~2 and Level~3
+algorithms we measured match or beat the reference BLAS. None blocks for the cache or uses
+hand-written vector instructions, so an optimized library such as OpenBLAS is several times faster
+at Level~3. The Design document gives the measurements.
+
+\paragraph{Microsoft's \code{<mdspan>}.} With MSVC~19.52, an \code{mdspan} whose accessor is an
+empty user-defined class, built from a pointer and sizes only, can read back a wrong extent.
+Construct such views from a pointer, a mapping and an accessor.
+
+\paragraph{No CMake install rules.} Use stdlinalg as a subdirectory or through the include path.
+
+\section{Index of names}\label{a:index}
+
+Every name that \code{<stdlinalg.hpp>} declares, with the entry that documents it and the header
+that declares it.
+
+\input{gen/index.tex}
+
+% ---------------------------------------------------------------------------------------------
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{enumerate}
+\item N5054, \emph{Working Draft, Programming Languages -- C++}, clause \code{[linalg]}.
+  \url{https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex}
+\item M.~Hoemmen et al., \emph{P1673R13: A free function linear algebra interface based on the
+  BLAS}. \url{https://wg21.link/p1673r13}
+\item The reference BLAS. \url{https://www.netlib.org/blas/}
+\item LAPACK~3.10, \code{dlartg} and \code{zlartg}. \url{https://github.com/Reference-LAPACK/lapack}
+\item E.~Anderson, ``Algorithm 978: Safe Scaling in the Level 1 BLAS'', \emph{ACM Transactions on
+  Mathematical Software} 44(1), 2017.
+\item The stdlinalg repository and its issues. \url{https://github.com/jackb-22/stdlinalg}
+\end{enumerate}
+
+\section*{Use of AI}
+\addcontentsline{toc}{section}{Use of AI}
+
+\noindent We used Claude (Claude Opus 5.5 and other versions, varying by team member) to
+proofread this manual, to suggest revisions to its wording, and to flag sections that were missing
+or incorrect. The technical content is ours: we wrote each entry from clause \code{[linalg]} of
+N5054 and from reading our own implementation, and the signatures are copied from our headers by
+a script. When Claude flagged a possible error or omission, we checked it against the draft and the
+code before changing anything, and each suggested rewording was accepted or rejected by a team
+member. The authors are responsible for the content of this manual. Use of AI in the repository as
+a whole is disclosed separately in the Design document's ``Use of AI'' section.
+
+\end{document}
