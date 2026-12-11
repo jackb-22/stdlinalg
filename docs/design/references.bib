@@ -1,0 +1,155 @@
+% Every entry was checked against its source on 2026-12-10.
+
+@techreport{n5054,
+  author      = {Thomas K{\"o}ppe},
+  title       = {Working Draft, Programming Languages --- {C++}},
+  institution = {ISO/IEC JTC1/SC22/WG21},
+  number      = {N5054},
+  date        = {2026-07-16},
+  url         = {https://github.com/cplusplus/draft/blob/n5054/source/numerics.tex},
+  note        = {Clause [linalg]},
+}
+
+@techreport{n5055,
+  author      = {Thomas K{\"o}ppe},
+  title       = {Editors' Report --- Programming Languages --- {C++}},
+  institution = {ISO/IEC JTC1/SC22/WG21},
+  number      = {N5055},
+  date        = {2026-07-16},
+  url         = {https://wg21.link/n5055},
+}
+
+@techreport{p1673,
+  author      = {Mark Hoemmen and others},
+  title       = {A free function linear algebra interface based on the {BLAS}},
+  institution = {ISO/IEC JTC1/SC22/WG21},
+  number      = {P1673R13},
+  year        = {2023},
+  url         = {https://wg21.link/p1673r13},
+  note        = {Adopted for C++26 at Kona, November 2023 (LWG Poll 19, see N4972)},
+}
+
+@techreport{p3222,
+  author      = {Mark Hoemmen},
+  title       = {Fix {C++26} by adding transposed special cases for {P2642} layouts},
+  institution = {ISO/IEC JTC1/SC22/WG21},
+  number      = {P3222R0},
+  year        = {2024},
+  url         = {https://wg21.link/p3222r0},
+  note        = {Adopted at Wroc{\l}aw, November 2024 (LWG Poll 9, see N5002)},
+}
+
+@techreport{p3371,
+  author      = {Mark Hoemmen and Ilya Burylov},
+  title       = {Fix {C++26} by making the rank-1, rank-2, rank-k, and rank-2k updates consistent with the {BLAS}},
+  institution = {ISO/IEC JTC1/SC22/WG21},
+  number      = {P3371R5},
+  year        = {2025},
+  url         = {https://wg21.link/p3371r5},
+  note        = {Adopted at Kona, November 2025 (LWG Poll 20, see N5033)},
+}
+
+@online{lwg4137,
+  author  = {Mark Hoemmen},
+  title   = {{LWG} Issue 4137: Fix Mandates, Preconditions, and Complexity elements of [linalg] algorithms},
+  year    = {2025},
+  url     = {https://cplusplus.github.io/LWG/issue4137},
+  note    = {Status C++26; WP at Kona, 2025-11-08},
+}
+
+@article{blue1978,
+  author  = {James L. Blue},
+  title   = {A Portable {Fortran} Program to Find the {Euclidean} Norm of a Vector},
+  journal = {ACM Transactions on Mathematical Software},
+  volume  = {4},
+  number  = {1},
+  pages   = {15--23},
+  year    = {1978},
+  doi     = {10.1145/355769.355771},
+}
+
+@article{anderson2017,
+  author  = {Edward Anderson},
+  title   = {Algorithm 978: Safe Scaling in the Level 1 {BLAS}},
+  journal = {ACM Transactions on Mathematical Software},
+  volume  = {44},
+  number  = {1},
+  pages   = {12:1--12:28},
+  year    = {2017},
+  doi     = {10.1145/3061665},
+}
+
+@online{lapack310,
+  title   = {{LAPACK} 3.10.0 Release Notes},
+  date    = {2021-06-28},
+  url     = {https://netlib.org/lapack/lapack-3.10.0.html},
+  note    = {Replaces xNRM2, xROTG, xLARTG and xLASSQ with Anderson's safe-scaling codes},
+}
+
+@online{netlibblas,
+  title   = {{BLAS} (Basic Linear Algebra Subprograms), reference implementation},
+  url     = {https://www.netlib.org/blas/},
+}
+
+@online{openblas,
+  title   = {{OpenBLAS}: An optimized {BLAS} library},
+  url     = {https://www.openblas.net/},
+}
+
+@online{googlebenchmark,
+  title   = {Google Benchmark},
+  url     = {https://github.com/google/benchmark},
+}
+
+@article{hopl4,
+  author  = {Bjarne Stroustrup},
+  title   = {Thriving in a Crowded and Changing World: {C++} 2006--2020},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {4},
+  issue   = {HOPL},
+  pages   = {70:1--70:167},
+  year    = {2020},
+  doi     = {10.1145/3386320},
+  note    = {Section 3.4, Proposal Checklists},
+}
+
+@article{lawson1979,
+  author  = {C. L. Lawson and R. J. Hanson and D. R. Kincaid and F. T. Krogh},
+  title   = {Basic Linear Algebra Subprograms for {Fortran} Usage},
+  journal = {ACM Transactions on Mathematical Software},
+  volume  = {5},
+  number  = {3},
+  pages   = {308--323},
+  year    = {1979},
+  doi     = {10.1145/355841.355847},
+}
+
+@misc{flats,
+  author       = {Bjarne Stroustrup},
+  title        = {Flats -- Mapping between High-Level and Low-Level Code},
+  howpublished = {Lecture, COMS W4995 Design Using {C++}, Columbia University},
+  year         = {2026},
+}
+
+@online{stdblas,
+  author  = {Mark Hoemmen and others},
+  title   = {{stdBLAS}: Reference implementation of {P1673}},
+  url     = {https://github.com/kokkos/stdBLAS},
+  urldate = {2026-12-10},
+  note    = {The proposal's reference implementation; see P1673R13 \S13},
+}
+
+@misc{errorhandling,
+  author       = {Bjarne Stroustrup},
+  title        = {Error Handling},
+  howpublished = {Lecture, COMS W4995 Design Using {C++}, Columbia University},
+  year         = {2026},
+}
+
+@online{repo,
+  author  = {Jack Bhalla and Dan Niedfeldt and Braden Ou and Mahir Labib},
+  title   = {stdlinalg: an implementation of {C++26} \texttt{std::linalg}},
+  url     = {https://github.com/jackb-22/stdlinalg},
+  urldate = {2026-12-10},
+  note    = {Library as of commit 9d17503 (code freeze, 2026-12-10); main at 10212d7},
+}
