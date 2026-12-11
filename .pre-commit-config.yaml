@@ -16,3 +16,5 @@ repos:
     hooks:
       - id: clang-format
         types_or: [c++]
+        # The manual's examples and generated declarations are laid out for print.
+        exclude: ^docs/manual/
