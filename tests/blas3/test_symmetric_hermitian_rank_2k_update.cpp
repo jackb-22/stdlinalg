@@ -127,7 +127,8 @@ TEST(SymHerRank2KExtra, HermitianDiagRealAndMat2Order) {
 TEST(SymHerRank2KExtra, AdlAndDeath) {
   user::hijacks = 0;
   std::vector<double> a{1, 2, 3, 4}, b{5, 6, 7, 8}, c(4);
-  user::ML A(a.data(), 2, 2), B(b.data(), 2, 2), C(c.data(), 2, 2);
+  auto A = user::make_view<user::ML>(a.data(), 2, 2), B = user::make_view<user::ML>(b.data(), 2, 2),
+       C = user::make_view<user::ML>(c.data(), 2, 2);
   symmetric_matrix_rank_2k_update(A, B, C, upper_triangle);
   EXPECT_EQ(user::hijacks, 0);
 
