@@ -8,13 +8,11 @@
 namespace stdlinalg {
 
 // [linalg.algs.blas1.asum]
-// init + the sum of |v[i]| (BLAS SASUM, DASUM, SCASUM, DZASUM). As in the BLAS, a complex element
-// counts as |re| + |im| rather than as its modulus.
+// init + the sum of |v[i]| (BLAS xASUM). Complex elements count as |re| + |im|.
 template <detail::in_vector InVec, detail::scalar Scalar>
 Scalar vector_abs_sum(InVec v, Scalar init) {
   using T = typename InVec::value_type;
-  // Accumulating in this type instead of in Scalar keeps the fractions when init is an int and
-  // the elements are not, and is still as precise as Scalar when Scalar is the wider of the two.
+  // Not Scalar, which would drop the fractions if init is an int
   using Sum = decltype(init + detail::abs_if_needed(detail::real_if_needed(std::declval<T>())) +
                        detail::abs_if_needed(detail::imag_if_needed(std::declval<T>())));
   static_assert(std::is_convertible_v<Sum, Scalar>);
@@ -27,15 +25,14 @@ Scalar vector_abs_sum(InVec v, Scalar init) {
     const T x = v[i];
     sum = sum + detail::abs_if_needed(detail::real_if_needed(x));
     if constexpr (!std::is_arithmetic_v<T>) {
-      // Added separately because |re| + |im| on its own could overflow the elements' precision.
+      // Added separately: |re| + |im| may overflow T but not Sum
       sum = sum + detail::abs_if_needed(detail::imag_if_needed(x));
     }
   }
   return static_cast<Scalar>(sum);
 }
 
-// Sum of absolute values with result type InVec::value_type. The result is therefore complex,
-// with a zero imaginary part, when the elements are.
+// Sum of absolute values with result type InVec::value_type, even if it is complex.
 template <detail::in_vector InVec>
 auto vector_abs_sum(InVec v) {
   return stdlinalg::vector_abs_sum(v, typename InVec::value_type{});

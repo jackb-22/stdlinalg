@@ -12,8 +12,6 @@
 namespace stdlinalg {
 
 // [linalg.algs.blas1.givens.lartg]
-// The rotation's cosine c and sine s, and the result r of rotating (a, b) into (r, 0). Only c is
-// always real.
 template <class Real>
 struct setup_givens_rotation_result {
   Real c;
@@ -30,9 +28,7 @@ struct setup_givens_rotation_result<std::complex<Real>> {
 
 namespace detail {
 
-// A nonzero number split into modulus * phase * 2^exponent. The phase is its sign, or for a
-// complex number its direction, so |phase| = 1. The modulus is at least 1 and less than 3, so
-// unlike the number itself it can be squared without overflow or underflow.
+// modulus * phase * 2^exponent, where |phase| = 1 and 1 <= modulus < 3 is safe to square.
 template <class Real, class T>
 struct scaled_polar {
   Real modulus;
@@ -55,7 +51,6 @@ scaled_polar<Real, std::complex<Real>> to_scaled_polar(std::complex<Real> z) noe
   return {modulus, {re / modulus, im / modulus}, e};
 }
 
-// x * 2^e
 template <std::floating_point Real>
 Real times_power_of_2(Real x, int e) noexcept {
   return std::ldexp(x, e);
@@ -69,14 +64,14 @@ std::complex<Real> times_power_of_2(std::complex<Real> z, int e) noexcept {
 template <class Real, class T>
 setup_givens_rotation_result<T> lartg(T a, T b) noexcept {
   if (b == T(0)) {
-    return {Real(1), T(0), a};  // nothing to zero out
+    return {Real(1), T(0), a};
   }
   const auto q = to_scaled_polar(b);
   if (a == T(0)) {
     return {Real(0), conj_if_needed(q.phase), T(times_power_of_2(q.modulus, q.exponent))};
   }
   const auto p = to_scaled_polar(a);
-  // f and g are |a| and |b|, both divided by the same power of 2. That cancels out of c and s.
+  // f = |a| / 2^e and g = |b| / 2^e; the power of 2 cancels out of c and s
   const int e = std::max(p.exponent, q.exponent);
   const Real f = times_power_of_2(p.modulus, p.exponent - e);
   const Real g = times_power_of_2(q.modulus, q.exponent - e);
@@ -84,14 +79,12 @@ setup_givens_rotation_result<T> lartg(T a, T b) noexcept {
   return {f / h, (g / h) * (p.phase * conj_if_needed(q.phase)), times_power_of_2(h * p.phase, e)};
 }
 
-// Replaces (x[i], y[i]) with (c x[i] + s y[i], -conj(s) x[i] + c y[i])
 template <class InOutVec1, class InOutVec2, class Real, class S>
 void rot(InOutVec1 x, InOutVec2 y, Real c, S s) {
   static_assert(compatible_static_extents<InOutVec1, InOutVec2>(0, 0));
   STDLINALG_PRECONDITION(std::cmp_equal(x.extent(0), y.extent(0)));
   const S minus_conj_s = -conj_if_needed(s);
   for (typename InOutVec1::index_type i = 0; i < x.extent(0); i++) {
-    // Both results need both inputs, so read them before overwriting either.
     const typename InOutVec1::value_type xi = x[i];
     const typename InOutVec2::value_type yi = y[i];
     x[i] = c * xi + s * yi;
@@ -107,8 +100,7 @@ void rot(InOutVec1 x, InOutVec2 y, Real c, S s) {
 //   [    c     s ] [ a ]   [ r ]
 //   [ -conj(s) c ] [ b ] = [ 0 ],  with c^2 + |s|^2 = 1
 //
-// |r| is the Euclidean norm of (a, b). As in LAPACK 3.10, c >= 0 and r has the sign (if complex,
-// the direction) of a. In the complex case no other r is possible, up to sign, since c is real.
+// As in LAPACK 3.10, c >= 0 and r has the sign (or complex direction) of a.
 template <std::floating_point Real>
 setup_givens_rotation_result<Real> setup_givens_rotation(Real a, Real b) noexcept {
   return detail::lartg<Real>(a, b);
@@ -121,8 +113,7 @@ setup_givens_rotation_result<std::complex<Real>> setup_givens_rotation(
 }
 
 // [linalg.algs.blas1.givens.rot]
-// Applies a Givens rotation to x and y in place, as if they were the two rows of a matrix: x
-// becomes c x + s y, and y becomes -conj(s) x + c y (BLAS xROT).
+// x becomes c x + s y, and y becomes -conj(s) x + c y (BLAS xROT).
 template <detail::inout_vector InOutVec1, detail::inout_vector InOutVec2, std::floating_point Real>
 void apply_givens_rotation(InOutVec1 x, InOutVec2 y, Real c, Real s) {
   detail::rot(x, y, c, s);
