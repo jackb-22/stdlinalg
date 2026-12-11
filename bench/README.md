@@ -73,6 +73,10 @@ Intel i7-10810U, one thread (OpenBLAS pinned to one), GCC 16.2, Release. Measure
   are the drop from L2/L3 to DRAM bandwidth, not extra work.
 - `transposed` is O(1). Through it, `add` on a column-major matrix runs at 14.9 GiB/s against
   0.6 GiB/s for a row loop.
+- `bench_structured` times `symv`, `ger` (n = 6400), `trmm`, `syrk` and `symm` (n = 800), all
+  column-major. Median of 3 runs, 2026-12-10: against Netlib, `symv` 0.97×, `ger` 1.30×, `trmm`
+  1.69×, `syrk` 0.39×, `symm` 0.50×. `ger` is 1.13× OpenBLAS. `syrk` and `symm` form each result
+  element as a dot product along a row of a column-major matrix, which strides across memory.
 - `vector_two_norm` uses the same algorithm as Netlib's `dnrm2` and runs at its speed, 1.2× the
   time of a naive sum of squares that overflows past 1e154. Its tests check the overflow, underflow
   and mixed-magnitude cases.
